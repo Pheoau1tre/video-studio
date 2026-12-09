@@ -15,6 +15,8 @@ import subprocess
 import sys
 import tempfile
 
+import os
+os.environ.setdefault('HF_HUB_OFFLINE', '1')
 import cactus
 from PIL import Image
 

@@ -69,7 +69,7 @@ POSES = {
 }
 
 SAMPLE_LINES = [
-    ("sit", "", "You sit down to work, and instantly want to escape."),
+    ("lean", "", "You open the laptop, and instantly want to escape."),
     ("think", "clock", "That is not laziness. Your brain is dodging a bad feeling."),
     ("cheer", "check", "Make the first step small enough to refuse."),
 ]
@@ -98,6 +98,12 @@ POSE_FACE = {"sit": "neutral", "sit_lean": "worried", "sit_cheer": "happy",
              "point_up": "determined", "cheer": "happy", "wave": "happy",
              "hands_up": "surprised", "walk_r": "neutral", "stand": "neutral",
              "lean": "neutral"}
+
+PROP_POS = {"bulb": (790, 430), "phone": (800, 520), "clock": (210, 430),
+            "check": (840, 430), "desk": (540, 1290)}
+
+SCENE_TYPE = "abstract_stage"   # no room, no furniture set; flip to "room" when one exists
+DEPTH_ACTIONS = {"sit", "sit_lean", "sit_cheer", "walk_r"}
 
 SEAMS = ["cut", "slide", "wipe"]
 
@@ -437,10 +443,8 @@ def main():
     # pre-render layout solver: props must not sit on the head or the caption band
     head_c = (540, 652)
     head_r = 150
-    props = {"bulb": (790, 430), "phone": (800, 520), "clock": (210, 430),
-             "check": (840, 430), "desk": (540, 1290)}
     problems = []
-    for pname, (x, y) in props.items():
+    for pname, (x, y) in PROP_POS.items():
         if y > 1480:
             problems.append(f"{pname} in caption band")
         if pname != "desk" and ((x - head_c[0]) ** 2 + (y - head_c[1]) ** 2) ** 0.5 < head_r + 60:
@@ -509,6 +513,17 @@ def main():
   tl.seek(0);
 </script></body></html>'''
     open(f"{proj}/index.html", "w").write(html)
+
+    actions = []
+    for i, line in enumerate(meta):
+        P = POSES[line["pose"]]
+        hand = (SH_R[0] + P["handR"][0], SH_R[1] + P["handR"][1])
+        actions.append({"shot": i, "start": line["start"], "pose": line["pose"],
+                        "prop": line["prop"], "hand": [round(hand[0], 1), round(hand[1], 1)],
+                        "prop_pos": list(PROP_POS.get(line["prop"], (0, 0))) if line["prop"] else None,
+                        "supports": ["chair"] if P.get("seat") else []})
+    json.dump({"scene_type": SCENE_TYPE, "shots": actions},
+              open(f"{proj}/actions.json", "w"), indent=1)
     print(f"project {proj} ({len(LINES)} lines, {total:.1f}s)")
 
     r = subprocess.run(["npx", "hyperframes", "check", "--json"], cwd=proj, capture_output=True, text=True)

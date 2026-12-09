@@ -14,6 +14,8 @@ import subprocess
 import sys
 import tempfile
 
+import os
+os.environ.setdefault('HF_HUB_OFFLINE', '1')
 import cactus
 
 STOP = {"and", "the", "a", "to", "of", "or", "but", "so", "in", "on", "with", "that"}
