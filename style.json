@@ -1,0 +1,106 @@
+{
+  "palette": {
+    "ground": "#0B1220",
+    "ink": "#F5F7FA",
+    "accent": "#F2C14E",
+    "accent2": "#39C7FF",
+    "warn": "#FF5A5F",
+    "navy": "#0B1220",
+    "navy_soft": "#12203A",
+    "cream": "#EFE6D6",
+    "blue": "#39C7FF",
+    "gold": "#F2C14E",
+    "gold_rgb": [
+      255,
+      198,
+      46
+    ]
+  },
+  "fonts": {
+    "heading": "Inter",
+    "body": "Inter",
+    "fallback": "DejaVu Sans",
+    "file_bold": "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+    "file_inter_semibold": "/usr/share/fonts/opentype/inter/Inter-SemiBold.otf"
+  },
+  "safe_area": {
+    "left": 120,
+    "right": 120,
+    "top": 120,
+    "bottom": 250
+  },
+  "styles": {
+    "bw": {
+      "ground": "#050a14",
+      "ink": "#ffffff",
+      "accent": "#F2C14E",
+      "line_weight": 6
+    },
+    "pop": {
+      "ground": "#F2F1ED",
+      "ink": "#0E1014",
+      "accent": "#F08214",
+      "line_weight": 8
+    },
+    "whiteboard": {
+      "ground": "#F7F5EF",
+      "ink": "#1B1B1B",
+      "accent": "#3BA7FF",
+      "line_weight": 7
+    },
+    "chalk": {
+      "ground": "#1B2620",
+      "ink": "#F3EFE4",
+      "accent": "#F2C14E",
+      "line_weight": 12
+    }
+  },
+  "fps": 30,
+  "type": {
+    "caption_min_px": 56,
+    "heading_px": 120,
+    "body_px": 56
+  },
+  "timing": {
+    "grid_s": 0.25,
+    "shot_min_s": 2.0,
+    "shot_max_s": 4.0,
+    "shot_hard_max_s": 5.0,
+    "hook_min_s": 1.5,
+    "hook_max_s": 2.5,
+    "change_max_s": 3.0
+  },
+  "easings": {
+    "enter": "power3.out",
+    "move": "power2.inOut",
+    "pop": "back.out(2.2)"
+  },
+  "anchors": [
+    "top-left",
+    "top-center",
+    "top-right",
+    "mid-left",
+    "center",
+    "mid-right",
+    "bottom-left",
+    "bottom-center",
+    "bottom-right",
+    "desk",
+    "floor",
+    "board"
+  ],
+  "camera_presets": [
+    "hero_orbit",
+    "closeup_push",
+    "side_cutaway",
+    "exploded_pullback",
+    "top_view",
+    "payoff_pullout"
+  ],
+  "look": {
+    "lut": "assets/look.cube",
+    "bloom": 0.2,
+    "grain": 6,
+    "vignette": "PI/6"
+  }
+}

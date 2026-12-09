@@ -1,0 +1,480 @@
+#!/usr/bin/env python3
+"""hf_pop.py — A2 "Modern Beanie Zeke" style (white studio, red beanie, cyan UI).
+
+Follows the kaomei stickman skill's A2/2A anchor: minimalist stick figure with a
+bright red beanie (no pom-pom) and yellow t-shirt, black stick limbs, shorts, in a
+bright white studio with a light-gray floor grid and glowing cyan glass UI panels.
+
+usage: hf_pop.py <out-name> [voice]
+"""
+import json
+import os
+import shutil
+import subprocess
+import sys
+
+STUDIO = os.path.expanduser("~/video-studio")
+OUT = f"{STUDIO}/out"
+W, H = 1080, 1920
+SCAFFOLD = "/tmp/opencode/hf-demo"
+SFX = f"{STUDIO}/assets/sfx"
+
+BG = "#FBFAF6"
+INK = "#15171C"
+RED = "#FF4B3E"
+YELLOW = "#FFD23F"
+BLUE = "#2F6BFF"
+CYAN = "#39C7FF"
+
+LINES = [
+    ("stand", "", "You sit down to work, and instantly want to do anything else."),
+    ("lean", "", "That is not laziness. Your brain is avoiding a bad feeling."),
+    ("think", "clock", "The task feels big, vague, or boring, so it reads as a threat."),
+    ("point_r", "phone", "Your brain answers with a tiny escape: check the phone."),
+    ("hands_up", "", "The escape gives relief now, and it costs you later."),
+    ("walk_r", "", "Repeat it a few times, and the habit gets stronger."),
+    ("point_l", "", "The fix is not more willpower. It is a smaller first step."),
+    ("lean", "desk", "Open the file. Write one bad sentence."),
+    ("cheer", "check", "Make the start so easy that refusing it feels silly."),
+    ("stand", "", "Five minutes in, the brain stops resisting."),
+    ("point_up", "bulb", "Motivation does not come before action. It arrives after."),
+    ("wave", "", "So stop waiting to feel ready. Start badly, right now."),
+    ("stand", "", "You do not need to finish the whole thing today."),
+    ("point_up", "bulb", "You only need to start it once, badly."),
+    ("point_r", "", "Close the tab, open the file, and go."),
+    ("wave", "", "Follow for one idea a day."),
+]
+
+SH_L = (476, 880)
+SH_R = (604, 880)
+HIP = (540, 1180)
+FLOOR = 1350
+
+# dx shifts the whole figure; limb endpoints relative to joints
+POSES = {
+    "stand":    {"dx": 0,   "handL": (-70, 300), "handR": (70, 300), "footL": (-55, 380), "footR": (55, 380), "lean": 0},
+    "lean":     {"dx": -30, "handL": (-95, 280), "handR": (40, 300), "footL": (-70, 375), "footR": (40, 380), "lean": -2},
+    "think":    {"dx": 0,   "handL": (-70, 300), "handR": (95, -40), "footL": (-55, 380), "footR": (55, 380), "lean": 0},
+    "point_r":  {"dx": 20,  "handL": (-70, 300), "handR": (300, 60), "footL": (-55, 380), "footR": (55, 380), "lean": 2},
+    "point_l":  {"dx": -20, "handL": (-300, 60), "handR": (70, 300), "footL": (-55, 380), "footR": (55, 380), "lean": -2},
+    "hands_up": {"dx": 0,   "handL": (-200, -200), "handR": (200, -200), "footL": (-55, 380), "footR": (55, 380), "lean": 0},
+    "walk_r":   {"dx": 70,  "handL": (-90, 260), "handR": (95, 250), "footL": (-110, 375), "footR": (120, 360), "lean": 2},
+    "cheer":    {"dx": 0,   "handL": (-190, -280), "handR": (190, -280), "footL": (-58, 378), "footR": (58, 378), "lean": 0},
+    "point_up": {"dx": 0,   "handL": (-70, 300), "handR": (90, -300), "footL": (-55, 380), "footR": (55, 380), "lean": 0},
+    "wave":     {"dx": 20,  "handL": (-70, 300), "handR": (220, -120), "footL": (-55, 380), "footR": (55, 380), "lean": 2},
+}
+
+SAMPLE_LINES = [
+    ("point_r", "", "You sit down to work, and instantly want to escape."),
+    ("think", "clock", "That is not laziness. Your brain is dodging a bad feeling."),
+    ("point_r", "check", "Make the first step small enough to refuse."),
+]
+if os.environ.get("SAMPLE"):
+    LINES = SAMPLE_LINES
+
+EXPR = {
+    "neutral": ("M518 968 q22 13 44 0", 0, 0),
+    "worried": ("M518 976 q22 -12 44 0", -10, 10),
+    "determined": ("M518 972 q22 6 44 0", 7, -7),
+    "happy": ("M514 964 q26 20 52 0", -6, 6),
+}
+POSE_FACE = {"think": "worried", "point_r": "determined", "point_l": "determined",
+             "point_up": "determined", "cheer": "happy", "wave": "happy",
+             "hands_up": "worried", "walk_r": "neutral", "stand": "neutral",
+             "lean": "neutral"}
+
+SEAMS = ["cut", "slide", "wipe"]
+
+
+def word_times(text, start, dur):
+    words = text.split()
+    total = sum(len(w) + 1 for w in words) or 1
+    out, acc = [], 0.0
+    for w in words:
+        s = start + dur * acc / total
+        acc += len(w) + 1
+        out.append((w, s, start + dur * acc / total))
+    return out
+
+
+def chunks(times, size=3):
+    return [times[i:i + size] for i in range(0, len(times), size)]
+
+
+STOP = {"and", "the", "a", "to", "of", "or", "but", "so", "in", "on", "with", "that"}
+
+
+def phrase_chunks(text, max_words=5):
+    import math
+    import re as _re
+    clauses = _re.split(r"(?<=[.,;:!?])\s+", text.strip())
+    chunks = []
+    for clause in clauses:
+        ws = clause.split()
+        if len(ws) <= max_words:
+            chunks.append(ws)
+            continue
+        parts = max(2, math.ceil(len(ws) / 4))
+        size = math.ceil(len(ws) / parts)
+        for i in range(0, len(ws), size):
+            chunks.append(ws[i:i + size])
+    # stopword fix: push a trailing stopword into the next chunk
+    for i in range(len(chunks) - 1):
+        while len(chunks[i]) > 2 and chunks[i][-1].lower().strip(".,;:!?") in STOP:
+            chunks[i + 1].insert(0, chunks[i].pop())
+    # singleton fix: merge tiny chunks with a neighbour when it fits
+    merged = []
+    for ws in chunks:
+        if merged and len(ws) == 1 and len(merged[-1]) + 1 <= max_words:
+            merged[-1] += ws
+        else:
+            merged.append(ws)
+    return [" ".join(w) for w in merged if w]
+
+
+def ui_panel(x, y, w, h, lines=3):
+    bars = "".join(
+        f'<rect x="{x+18}" y="{y+22+i*26}" width="{w-36-(i*22)}" height="10" rx="5" fill="{CYAN}" opacity="0.55"/>'
+        for i in range(lines))
+    return (f'<g class="holo"><rect x="{x}" y="{y}" width="{w}" height="{h}" rx="18" '
+            f'fill="rgba(57,199,255,0.10)" stroke="{CYAN}" stroke-width="3"/>{bars}</g>')
+
+
+def ik(S, H, bend):
+    mx, my = (S[0] + H[0]) / 2, (S[1] + H[1]) / 2
+    dx, dy = H[0] - S[0], H[1] - S[1]
+    L = (dx * dx + dy * dy) ** 0.5 or 1
+    return (mx - dy / L * bend, my + dx / L * bend)
+
+
+def main():
+    name = sys.argv[1] if len(sys.argv) > 1 else "stickman-pop-procrastination"
+    voice = sys.argv[2] if len(sys.argv) > 2 else "af_heart"
+    sys.path.insert(0, STUDIO)
+    import make_video as mv
+
+    proj = f"{STUDIO}/hf/{name}"
+    assets = f"{proj}/assets"
+    shutil.rmtree(proj, ignore_errors=True)
+    os.makedirs(assets, exist_ok=True)
+    for f in ("package.json", "hyperframes.json", "meta.json"):
+        if os.path.exists(f"{SCAFFOLD}/{f}"):
+            shutil.copy(f"{SCAFFOLD}/{f}", f"{proj}/{f}")
+    os.makedirs(f"{assets}/sfx", exist_ok=True)
+    for s in ("click", "pop", "check", "whoosh", "ding"):
+        shutil.copy(f"{SFX}/{s}.wav", f"{assets}/sfx/{s}.wav")
+
+    meta, t = [], 0.0
+    for i, (pose, prop, text) in enumerate(LINES):
+        wav = f"{assets}/v{i}.wav"
+        d = mv.tts(text, wav, voice, 1.0)
+        dur = round(d + 0.24, 3)
+        meta.append({"pose": pose, "prop": prop, "text": text, "start": round(t, 3), "dur": dur})
+        t += dur
+    total = round(t + 1.6, 3)
+
+    beats = [[m] for m in meta]  # one shot per line: 2-4 s cuts
+    bg_clips, cap_clips, audio_clips, tl = [], [], [], []
+
+    for b, beat in enumerate(beats):
+        s_start = beat[0]["start"]
+        end_ref = total if b == len(beats) - 1 else beat[-1]["start"] + beat[-1]["dur"]
+        s_dur = round(end_ref - s_start, 3)
+        key = SEAMS[b % len(SEAMS)]
+        cid = f"bg{b}"
+        bg_clips.append(f'''  <div id="{cid}" class="clip" data-start="{s_start}" data-duration="{s_dur}" data-track-index="0">
+    <div class="inner">
+      <div class="walls"></div>
+      <div class="floor"></div>
+      <div class="shapes">
+        <span class="shape sh1"></span><span class="shape sh2"></span><span class="shape sh3"></span>
+      </div>
+      {ui_panel(80, 960, 280, 170, 2)}
+      {ui_panel(730, 780, 280, 210, 3)}
+      {ui_panel(120, 430, 220, 130, 2)}
+    </div>
+  </div>''')
+        if key == "cut":
+            tl.append(f'  tl.fromTo("#{cid} .inner", {{opacity:0, scale:1.04}}, {{opacity:1, scale:1, duration:0.18, ease:"power2.out"}}, {s_start});')
+        elif key == "slide":
+            tl.append(f'  tl.fromTo("#{cid} .inner", {{xPercent:24, opacity:0}}, {{xPercent:0, opacity:1, duration:0.24, ease:"power3.out"}}, {s_start});')
+        else:
+            tl.append(f'  tl.fromTo("#{cid} .inner", {{clipPath:"inset(0 0 0 100%)"}}, {{clipPath:"inset(0 0 0 0%)", duration:0.26, ease:"power3.inOut"}}, {s_start});')
+        tl.append(f'  tl.fromTo("#{cid} .shapes", {{xPercent:-1.5}}, {{xPercent:1.5, duration:{s_dur}, ease:"none"}}, {s_start});')
+        tl.append(f'  tl.fromTo("#{cid} .walls", {{xPercent:-1.2}}, {{xPercent:1.2, duration:{s_dur}, ease:"none"}}, {s_start});')
+        tl.append(f'  tl.to("#{cid} .holo", {{y:"-=26", rotation:2, duration:1.1, yoyo:true, repeat:{int(s_dur/1.1)+1}, stagger:0.22, ease:"sine.inOut"}}, {s_start});')
+
+    rig = f'''  <div id="rig" class="clip" data-start="0" data-duration="{total}" data-track-index="1">
+    <svg class="stage" viewBox="0 0 1080 1920" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="handDot" markerWidth="24" markerHeight="24" refX="12" refY="12" markerUnits="userSpaceOnUse">
+          <circle cx="12" cy="12" r="10" fill="{INK}"/>
+        </marker>
+        <marker id="footDot" markerWidth="24" markerHeight="24" refX="12" refY="12" markerUnits="userSpaceOnUse">
+          <circle cx="12" cy="12" r="10" fill="{INK}"/>
+        </marker>
+        <filter id="boil" x="-4%" y="-4%" width="108%" height="108%">
+          <feTurbulence id="boilNoise" type="fractalNoise" baseFrequency="0.9" numOctaves="1" seed="2" result="n"/>
+          <feDisplacementMap in="SourceGraphic" in2="n" scale="0.9"/>
+        </filter>
+      </defs>
+      <ellipse id="shadow" cx="540" cy="1560" rx="160" ry="16" fill="rgba(20,24,32,0.10)"/>
+      <g id="world">
+        <g id="figScale" transform="translate(540,1180) scale(1.0) translate(-540,-1180)">
+        <g id="fig">
+          <line id="ulegL" class="limb" x1="512" y1="1180" x2="486" y2="1370"/>
+          <line id="flegL" class="limb" x1="486" y1="1370" x2="457" y2="1560" marker-end="url(#footDot)"/>
+          <line id="ulegR" class="limb" x1="568" y1="1180" x2="594" y2="1370"/>
+          <line id="flegR" class="limb" x1="594" y1="1370" x2="623" y2="1560" marker-end="url(#footDot)"/>
+          <path id="hood" d="M462 900 Q462 812 540 812 Q618 812 618 900 Q540 940 462 900 Z" fill="#2456D8"/>
+          <path id="shirt" d="M500 852 q40 -14 80 0 q34 14 44 58 v250 q-84 26 -168 0 v-250 q10 -44 44 -58 z" fill="{BLUE}"/>
+          <path d="M470 902 Q540 872 610 902" fill="none" stroke="#EAF1FF" stroke-width="5" opacity="0.6"/>
+          <line x1="518" y1="900" x2="516" y2="968" stroke="#EAF1FF" stroke-width="4" stroke-linecap="round"/>
+          <line x1="562" y1="900" x2="564" y2="968" stroke="#EAF1FF" stroke-width="4" stroke-linecap="round"/>
+          <circle cx="516" cy="970" r="4" fill="#EAF1FF"/>
+          <circle cx="564" cy="970" r="4" fill="#EAF1FF"/>
+          <line id="uarmL" class="limb" x1="476" y1="880" x2="446" y2="1032"/>
+          <line id="farmL" class="limb" x1="446" y1="1032" x2="406" y2="1180" marker-end="url(#handDot)"/>
+          <line id="uarmR" class="limb" x1="604" y1="880" x2="634" y2="1032"/>
+          <line id="farmR" class="limb" x1="634" y1="1032" x2="674" y2="1180" marker-end="url(#handDot)"/>
+          <line id="neck" x1="540" y1="818" x2="540" y2="860" stroke="{INK}" stroke-width="10" stroke-linecap="round"/>
+          <circle id="head" cx="540" cy="700" r="120" fill="#FFFFFF" stroke="{INK}" stroke-width="9"/>
+          <circle id="eyeL" cx="510" cy="712" r="9" fill="{INK}"/>
+          <circle id="eyeR" cx="570" cy="712" r="9" fill="{INK}"/>
+          <line id="browL" x1="490" y1="684" x2="526" y2="682" stroke="{INK}" stroke-width="7" stroke-linecap="round"/>
+          <line id="browR" x1="554" y1="682" x2="590" y2="684" stroke="{INK}" stroke-width="7" stroke-linecap="round"/>
+          <path id="mouth" d="M516 748 q24 16 48 0" fill="none" stroke="{INK}" stroke-width="7" stroke-linecap="round"/>
+          <g transform="rotate(-3 540 660)">
+            <path id="beanie" d="M456 664 q0 -88 84 -88 q84 0 84 88 z" fill="{RED}"/>
+            <rect x="450" y="652" width="180" height="20" rx="10" fill="#FF6B5E"/>
+            <path d="M456 662 h168" stroke="#D8453A" stroke-width="3" stroke-dasharray="6 5" fill="none" opacity="0.8"/>
+          </g>
+        </g></g>
+        <g id="prop_bulb" class="prop" transform="translate(790,430)">
+          <circle class="draw" cx="0" cy="-20" r="34" fill="rgba(255,210,63,0.35)" stroke="{YELLOW}" stroke-width="4"/>
+          <rect x="-11" y="12" width="22" height="20" rx="4" fill="{YELLOW}"/>
+        </g>
+        <g id="prop_phone" class="prop" transform="translate(800,520)">
+          <rect x="-26" y="-48" width="52" height="96" rx="10" fill="rgba(57,199,255,0.18)" stroke="{CYAN}" stroke-width="4"/>
+        </g>
+        <g id="prop_clock" class="prop" transform="translate(210,430)">
+          <rect x="-74" y="-74" width="148" height="148" rx="22" fill="rgba(57,199,255,0.14)" stroke="{CYAN}" stroke-width="4"/>
+          <circle cx="0" cy="0" r="46" fill="none" stroke="{CYAN}" stroke-width="4"/>
+          <line x1="0" y1="0" x2="0" y2="-30" stroke="{CYAN}" stroke-width="4"/>
+          <line x1="0" y1="0" x2="22" y2="12" stroke="{CYAN}" stroke-width="4"/>
+        </g>
+        <g id="prop_desk" class="prop" transform="translate(540,1290)">
+          <rect x="-230" y="0" width="460" height="16" rx="6" fill="{INK}" opacity="0.85"/>
+          <rect x="-200" y="-70" width="120" height="70" rx="6" fill="rgba(57,199,255,0.15)" stroke="{CYAN}" stroke-width="3"/>
+        </g>
+        <g id="prop_check" class="prop" transform="translate(840,430)">
+          <circle cx="0" cy="0" r="40" fill="rgba(54,211,124,0.2)" stroke="#36D37C" stroke-width="5"/>
+          <path class="draw" d="M-15 2 L-4 13 L17 -13" fill="none" stroke="#36D37C" stroke-width="6" stroke-linecap="round"/>
+        </g>
+      </g>
+    </svg>
+  </div>'''
+    for p in ("bulb", "phone", "clock", "desk", "check"):
+        tl.append(f'  tl.set("#prop_{p}", {{opacity:0}}, 0);')
+
+    tl.append(f'  tl.fromTo("#shirt", {{scaleY:1}}, {{scaleY:1.02, duration:1.5, yoyo:true, repeat:{int(total/1.5)+2}, svgOrigin:"540 1160", ease:"sine.inOut"}}, 0);')
+    tl.append(f'  tl.to("#eyeL, #eyeR", {{scaleY:0.1, duration:0.06, yoyo:true, repeat:{int(total/4)+1}, repeatDelay:3.9, transformOrigin:"50% 50%"}}, 1.4);')
+    tl.append(f'  tl.fromTo("#figScale", {{rotation:-0.6}}, {{rotation:0.6, duration:2.2, yoyo:true, repeat:{int(total/2.2)+2}, svgOrigin:"540 1350", ease:"sine.inOut"}}, 0);')
+    tl.append(f'  tl.fromTo("#fig", {{y:0}}, {{y:-6, duration:1.15, yoyo:true, repeat:{int(total/1.15)+2}, ease:"sine.inOut"}}, 0);')
+    tl.append(f'  tl.fromTo("#beanie", {{rotation:-1.4}}, {{rotation:1.4, duration:1.0, yoyo:true, repeat:{int(total/1.0)+2}, ease:"sine.inOut"}}, 0);')
+    tl.append(f'  tl.fromTo("#world", {{scale:1.0}}, {{scale:1.06, duration:{total}, ease:"none"}}, 0);')
+    tl.append(f'  tl.fromTo("#rig .stage", {{scale:1.0}}, {{scale:1.028, duration:2.0, yoyo:true, repeat:{int(total/2)+1}, transformOrigin:"50% 55%", ease:"sine.inOut"}}, 0);')
+    n_boil = int(total * 3)
+    for b in range(n_boil):
+        tl.append(f'  tl.set("#boilNoise", {{attr:{{seed:{(b % 9) + 1}}}}}, {b / 3:.3f});')
+
+    cap_items = []
+    for i, line in enumerate(meta):
+        st, dur, pose = line["start"], line["dur"], line["pose"]
+        P = POSES[pose]
+        tl.append(f'  tl.to("#fig", {{x:{P["dx"]}, rotation:{P["lean"]}, svgOrigin:"540 962", duration:0.3, ease:"power3.out"}}, {st});')
+        face = POSE_FACE.get(pose, "neutral")
+        m, bl, br = EXPR[face]
+        tl.append(f'  tl.to("#mouth", {{attr:{{d:"{m}"}}, duration:0.18}}, {st});')
+        tl.append(f'  tl.to("#browL", {{rotation:{bl}, svgOrigin:"515 920", duration:0.18}}, {st});')
+        tl.append(f'  tl.to("#browR", {{rotation:{br}, svgOrigin:"565 920", duration:0.18}}, {st});')
+        tl.append(f'  tl.to("#shadow", {{attr:{{cx:{540 + P["dx"]}, rx:{120 + abs(P["dx"]) * 0.2}}}, duration:0.3}}, {st});')
+        for side, S, key, up, fore, bend in (
+                ("L", SH_L, "handL", "uarmL", "farmL", 20),
+                ("R", SH_R, "handR", "uarmR", "farmR", -20)):
+            dx, dy = P[key]
+            HAND = (max(180, min(900, S[0] + dx)), max(260, min(1400, S[1] + dy)))
+            E = ik(S, HAND, bend)
+            tl.append(f'  tl.to("#{up}", {{attr:{{x1:{S[0]}, y1:{S[1]}, x2:{E[0]:.1f}, y2:{E[1]:.1f}}}, duration:0.45, ease:"power2.inOut"}}, {st});')
+            tl.append(f'  tl.to("#{fore}", {{attr:{{x1:{E[0]:.1f}, y1:{E[1]:.1f}, x2:{HAND[0]}, y2:{HAND[1]}}}, duration:0.45, ease:"power2.inOut"}}, {st});')
+        for key, up, fore, bend in (("footL", "ulegL", "flegL", 0),
+                                    ("footR", "ulegR", "flegR", 0)):
+            dx, dy = P[key]
+            F = (HIP[0] + dx, HIP[1] + dy)
+            K = ik(HIP, F, bend)
+            tl.append(f'  tl.to("#{up}", {{attr:{{x2:{K[0]:.1f}, y2:{K[1]:.1f}}}, duration:0.45, ease:"power2.inOut"}}, {st});')
+            tl.append(f'  tl.to("#{fore}", {{attr:{{x1:{K[0]:.1f}, y1:{K[1]:.1f}, x2:{F[0]}, y2:{F[1]}}}, duration:0.45, ease:"power2.inOut"}}, {st});')
+        tl.append(f'  tl.fromTo("#shirt", {{scaleY:1}}, {{scaleY:0.96, duration:0.12, yoyo:true, repeat:1, svgOrigin:"540 1160"}}, {st + 0.04});')
+        if pose == "walk_r":
+            tl.append(f'  tl.fromTo("#fig", {{x:-160}}, {{x:{P["dx"]}, duration:0.7, ease:"power2.out"}}, {st});')
+        mid = st + dur * 0.45
+        tl.append(f'  tl.to("#fig", {{y:-16, duration:0.2, yoyo:true, repeat:1, ease:"power2.out"}}, {mid});')
+        tl.append(f'  tl.to("#farmR", {{attr:{{y2:"-=22"}}, duration:0.24, yoyo:true, repeat:1, ease:"power2.inOut"}}, {mid});')
+        tl.append(f'  tl.to("#shirt", {{rotation:{P["lean"] + (2 if P["lean"] >= 0 else -2)}, duration:0.3, yoyo:true, repeat:1, svgOrigin:"540 1160"}}, {mid});')
+        if dur > 4.0:
+            mid2 = st + dur * 0.74
+            tl.append(f'  tl.to("#farmL", {{attr:{{y2:"-=24"}}, duration:0.2, yoyo:true, repeat:1, ease:"power2.inOut"}}, {mid2});')
+            tl.append(f'  tl.to("#figScale", {{y:"-=8", duration:0.2, yoyo:true, repeat:1, ease:"power2.out"}}, {mid2});')
+        if line["prop"]:
+            pr = line["prop"]
+            tl.append(f'  tl.set("#prop_{pr}", {{opacity:1, scale:0.8}}, {st + 0.22});')
+            tl.append(f'  tl.set("#prop_{pr} .draw", {{strokeDashoffset:260}}, {st + 0.2});')
+            tl.append(f'  tl.to("#prop_{pr}", {{scale:1, opacity:1, duration:0.22, ease:"back.out(2.4)"}}, {st + 0.22});')
+            tl.append(f'  tl.to("#prop_{pr} .draw", {{strokeDashoffset:0, duration:0.45, ease:"power2.out"}}, {st + 0.26});')
+            tl.append(f'  tl.to("#prop_{pr}", {{opacity:0, duration:0.16}}, {st + dur - 0.2});')
+            audio_clips.append(f'  <audio id="sfx{i}" class="clip" data-start="{round(st+0.22,3)}" data-duration="0.4" data-track-index="4" data-volume="0.32" src="assets/sfx/{"check" if pr=="check" else "pop"}.wav"></audio>')
+        audio_clips.append(f'  <audio id="a{i}" class="clip" data-start="{st}" data-duration="{dur}" data-track-index="3" data-volume="1" src="assets/v{i}.wav"></audio>')
+
+        wt = word_times(line["text"], st, dur)
+        phr = phrase_chunks(line["text"])
+        grps, idx = [], 0
+        for ph in phr:
+            n = len(ph.split())
+            grps.append(wt[idx:idx + n])
+            idx += n
+        if idx != len(wt):
+            grps = chunks(wt, 4)
+        prev_cid = None
+        for k, grp in enumerate(grps):
+            c_start = round(grp[0][1], 3)
+            c_end = round(grp[-1][2] + 0.15, 3)
+            cid = f"c{i}_{k}"
+            spans = "".join(f'<span class="cw">{w}</span>' for w, _, _ in grp)
+            cap_items.append([c_start, c_end, cid, spans,
+                              max(range(len(grp)), key=lambda j: len(grp[j][0])), prev_cid])
+            prev_cid = cid
+
+    cap_items.sort(key=lambda x: x[0])
+    for a, b in zip(cap_items, cap_items[1:]):
+        a[1] = min(a[1], round(b[0] - 0.02, 3))
+    end_start = round(total - 1.2, 3)
+    if cap_items:
+        cap_items[-1][1] = min(cap_items[-1][1], round(end_start - 0.05, 3))
+    for c_start, c_end, cid, spans, key, prev_cid in cap_items:
+        c_dur = max(0.2, round(c_end - c_start, 3))
+        cap_clips.append(f'''  <div id="{cid}" class="clip capclip" data-start="{c_start}" data-duration="{c_dur}" data-track-index="2">{spans}</div>''')
+        tl.append(f'  tl.fromTo("#{cid}", {{scale:1}}, {{scale:1.03, duration:{c_dur}, ease:"none"}}, {c_start});')
+        tl.append(f'  tl.fromTo("#{cid} .cw", {{y:18, opacity:0, scale:0.97}}, {{y:0, opacity:1, scale:1, duration:0.1, stagger:0.012, ease:"power3.out"}}, {c_start + 0.01});')
+        tl.append(f'  tl.to("#{cid} .cw:nth-child({key + 1})", {{scale:1.08, duration:0.1, yoyo:true, repeat:1, ease:"power2.out"}}, {c_start + 0.12});')
+        if prev_cid:
+            tl.append(f'  tl.to("#{prev_cid} .cw", {{color:"rgba(21,23,28,0.6)", duration:0.18}}, {c_start});')
+        tl.append(f'  tl.to("#{cid} .cw", {{y:-12, opacity:0, duration:0.08, stagger:0.006}}, {max(c_start + 0.06, round(c_start + c_dur - 0.08, 3))});')
+
+    cap_clips.append(f'''  <div id="endcard" class="clip endcard" data-start="{end_start}" data-duration="1.2" data-track-index="5">
+    <div class="endinner"><span class="dot"></span><span class="endline">ONE IDEA A DAY</span></div>
+    <div class="rule"></div><div class="cardglow"></div>
+  </div>''')
+    tl.append(f'  tl.fromTo("#endcard", {{opacity:0}}, {{opacity:1, duration:0.3}}, {end_start});')
+    tl.append(f'  tl.to("#endcard .dot", {{scale:1.2, duration:0.7, yoyo:true, repeat:3, ease:"sine.inOut"}}, {end_start + 0.4});')
+    tl.append(f'  tl.fromTo("#endcard .endinner", {{y:0}}, {{y:-12, duration:1.1, yoyo:true, repeat:2, ease:"sine.inOut"}}, {end_start + 0.3});')
+    tl.append(f'  tl.to("#rig", {{opacity:0, duration:0.25}}, {end_start});')
+    tl.append(f'  tl.fromTo("#endcard .rule", {{scaleX:0}}, {{scaleX:1, duration:0.6, ease:"power2.out"}}, {end_start + 0.35});')
+    tl.append(f'  tl.fromTo("#endcard .cardglow", {{xPercent:-50}}, {{xPercent:40, duration:2.4, ease:"none"}}, {end_start});')
+
+    # pre-render layout solver: props must not sit on the head or the caption band
+    head_c = (540, 652)
+    head_r = 150
+    props = {"bulb": (790, 430), "phone": (800, 520), "clock": (210, 430),
+             "check": (840, 430), "desk": (540, 1290)}
+    problems = []
+    for pname, (x, y) in props.items():
+        if y > 1480:
+            problems.append(f"{pname} in caption band")
+        if pname != "desk" and ((x - head_c[0]) ** 2 + (y - head_c[1]) ** 2) ** 0.5 < head_r + 60:
+            problems.append(f"{pname} overlaps the head")
+    if problems:
+        raise SystemExit("layout preflight failed: " + "; ".join(problems))
+    print("layout preflight: PASS (props clear of head and caption band)")
+
+    html = f'''<!doctype html>
+<html lang="en"><head><meta charset="UTF-8" />
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+<style>
+  * {{ margin:0; padding:0; box-sizing:border-box; }}
+  html,body {{ width:{W}px; height:{H}px; overflow:hidden; background:{BG};
+    font-family:"Montserrat","DejaVu Sans",sans-serif; }}
+  .clip {{ position:absolute; left:0; top:0; width:{W}px; height:{H}px; overflow:hidden; }}
+  .capclip {{ display:flex; flex-wrap:wrap; align-items:flex-end; align-content:flex-end; justify-content:center;
+    left:120px; right:auto; width:840px; padding:0 0 330px; white-space:normal; }}
+  .inner {{ position:absolute; inset:0; overflow:hidden;
+    background:radial-gradient(90% 60% at 50% 0%, #FFFFFF 0%, {BG} 70%); }}
+  .shapes {{ position:absolute; inset:0; }}
+  .shape {{ position:absolute; border-radius:50%; filter:blur(2px); }}
+  .sh1 {{ width:420px; height:420px; left:-120px; top:220px; background:rgba(57,199,255,0.14); }}
+  .sh2 {{ width:300px; height:300px; right:-90px; top:520px; background:rgba(242,193,78,0.12); }}
+  .sh3 {{ width:520px; height:520px; left:120px; bottom:-160px; background:rgba(47,107,255,0.10); }}
+  .floor {{ position:absolute; left:-30%; right:-30%; top:50%; height:52%;
+    transform:perspective(900px) rotateX(66deg); transform-origin:50% 0%;
+    background-image:linear-gradient(rgba(21,23,28,0.13) 1px, transparent 1px),
+                     linear-gradient(90deg, rgba(21,23,28,0.13) 1px, transparent 1px);
+    background-size:130px 130px;
+    -webkit-mask-image:linear-gradient(180deg, transparent 0%, #000 38%, #000 100%);
+    mask-image:linear-gradient(180deg, transparent 0%, #000 38%, #000 100%); }}
+  .walls {{ position:absolute; inset:0;
+    background:
+      linear-gradient(90deg, rgba(21,23,28,0.05) 0 1px, transparent 1px) 0 0/220px 100%,
+      linear-gradient(180deg, rgba(21,23,28,0.04) 0 1px, transparent 1px) 0 0/100% 260px; opacity:0.55; }}
+  .stage {{ position:absolute; inset:0; width:{W}px; height:{H}px; }}
+  .limb {{ stroke:{INK}; stroke-width:12; stroke-linecap:round; fill:none; }}
+  .thick {{ stroke-width:12; }}
+  .thin {{ stroke-width:12; }}
+  .prop {{ opacity:0; }}
+  .prop .draw {{ stroke-dasharray:260; stroke-dashoffset:260; }}
+  .holo {{ filter:drop-shadow(0 10px 24px rgba(57,199,255,0.35)); }}
+  .capclip .cw {{ display:inline-block; margin:0 7px; color:#15171C; font-size:60px;
+    font-weight:800; line-height:1.06; background:transparent; padding:2px 4px;
+    text-shadow:0 2px 0 rgba(255,255,255,0.9), 0 1px 10px rgba(255,255,255,0.9); }}
+  .endcard {{ background:{INK}; display:flex; align-items:center; justify-content:center; }}
+  .endinner {{ display:flex; align-items:center; gap:24px; }}
+  .dot {{ width:34px; height:34px; border-radius:50%; background:{YELLOW}; }}
+  .endline {{ color:#FFFFFF; font-size:52px; font-weight:800; letter-spacing:0.12em; }}
+  .rule {{ position:absolute; left:50%; width:420px; margin-left:-210px; top:60%; height:5px;
+    background:{YELLOW}; transform-origin:left center; }}
+  .cardglow {{ position:absolute; width:900px; height:900px; border-radius:50%; left:90px; top:520px;
+    background:radial-gradient(circle, rgba(57,199,255,0.22), rgba(57,199,255,0) 60%); }}
+</style></head><body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="{total}" data-width="{W}" data-height="{H}">
+{chr(10).join(bg_clips)}
+{rig}
+{chr(10).join(cap_clips)}
+{chr(10).join(audio_clips)}
+</div>
+<script>
+  const tl = gsap.timeline({{ paused: true }});
+{chr(10).join(tl)}
+  window.__timelines["main"] = tl;
+  tl.seek(0);
+</script></body></html>'''
+    open(f"{proj}/index.html", "w").write(html)
+    print(f"project {proj} ({len(LINES)} lines, {total:.1f}s)")
+
+    r = subprocess.run(["npx", "hyperframes", "check", "--json"], cwd=proj, capture_output=True, text=True)
+    if r.returncode != 0:
+        print((r.stdout or r.stderr)[-1600:])
+        return 1
+    r = subprocess.run(["npx", "hyperframes", "render"], cwd=proj, capture_output=True, text=True)
+    print((r.stdout or "")[-160:])
+    if r.returncode != 0:
+        return 1
+    renders = sorted(os.listdir(f"{proj}/renders"), key=lambda f: os.path.getmtime(f"{proj}/renders/{f}"))
+    dst = f"{OUT}/{name}.mp4"
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", f"{proj}/renders/{renders[-1]}",
+                    "-c:v", "libx264", "-crf", "16", "-preset", "slow",
+                    "-pix_fmt", "yuv420p", "-movflags", "+faststart",
+                    "-c:a", "aac", "-b:a", "192k", dst], check=True)
+    print("rendered:", dst, round(os.path.getsize(dst) / 1e6, 1), "MB")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

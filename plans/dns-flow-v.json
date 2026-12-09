@@ -1,0 +1,21 @@
+{
+  "name": "demo-flow-dns-vertical",
+  "frames_dir": "/home/akshay/video-studio/build/flow_frames_v",
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "fontsize": 44,
+  "margin_v": 340,
+  "alignment": 2,
+  "voice": "af_heart",
+  "music": "tense minimal tech pulse, low drone, sparse percussion",
+  "lines": [
+    "You type a name, and your computer has no idea where it lives.",
+    "The resolver asks the root servers first.",
+    "They point it to the dot-com servers.",
+    "Those point to the site's own nameserver.",
+    "The answer comes back as an IP address.",
+    "Your browser connects, and the page loads."
+  ],
+  "overlay_dir": "/home/akshay/video-studio/build/flow_overlay_v"
+}

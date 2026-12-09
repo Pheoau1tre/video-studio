@@ -1,0 +1,129 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Storyboard",
+  "type": "object",
+  "required": [
+    "title",
+    "tier",
+    "duration_s",
+    "shots"
+  ],
+  "properties": {
+    "title": {
+      "type": "string",
+      "maxLength": 80
+    },
+    "tier": {
+      "enum": [
+        "3d",
+        "2d",
+        "stick",
+        "hybrid"
+      ]
+    },
+    "duration_s": {
+      "type": "number",
+      "minimum": 15,
+      "maximum": 180
+    },
+    "shots": {
+      "type": "array",
+      "minItems": 5,
+      "maxItems": 30,
+      "items": {
+        "type": "object",
+        "required": [
+          "shot_id",
+          "duration_s",
+          "tier",
+          "visual",
+          "on_screen_text",
+          "sfx",
+          "transition",
+          "why",
+          "role"
+        ],
+        "properties": {
+          "shot_id": {
+            "type": "string"
+          },
+          "duration_s": {
+            "type": "number",
+            "minimum": 1.5,
+            "maximum": 5.0
+          },
+          "tier": {
+            "enum": [
+              "3d",
+              "2d",
+              "stick"
+            ]
+          },
+          "asset": {
+            "type": "string"
+          },
+          "pose_or_camera": {
+            "type": "string"
+          },
+          "visual": {
+            "type": "string",
+            "maxLength": 220
+          },
+          "on_screen_text": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "sfx": {
+            "type": "string"
+          },
+          "transition": {
+            "enum": [
+              "cut",
+              "slide",
+              "wipe",
+              "push",
+              "blur",
+              "invert",
+              "zoom"
+            ]
+          },
+          "why": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 160
+          },
+          "anchor": {
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "hook",
+              "setup",
+              "mechanism",
+              "payoff",
+              "cta",
+              "end"
+            ]
+          },
+          "seed": {
+            "type": "integer"
+          },
+          "shot_hash": {
+            "type": "string"
+          },
+          "mood": {
+            "enum": [
+              "neutral",
+              "tension",
+              "insight",
+              "payoff"
+            ]
+          },
+          "visual_cue": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

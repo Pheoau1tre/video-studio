@@ -1,0 +1,11 @@
+{
+  "tier": "dark",
+  "contrast": 1.05,
+  "brightness": 0.02,
+  "grain": 4,
+  "bloom": 0.15,
+  "vignette": "PI/15",
+  "lut": "assets/look.cube",
+  "min_background_luma": 0,
+  "note": "3D dark gradient: LUT + bloom 15% + grain 4% + vignette at 40% of the old strength."
+}

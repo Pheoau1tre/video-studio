@@ -1,0 +1,21 @@
+{
+  "name": "demo-turbo-vertical",
+  "frames_dir": "/home/akshay/video-studio/build/turbo_frames_v",
+  "overlay_dir": "/home/akshay/video-studio/build/turbo_overlay_v",
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "fontsize": 44,
+  "margin_v": 340,
+  "alignment": 2,
+  "voice": "af_heart",
+  "music": "tense minimal tech pulse, low drone, sparse percussion",
+  "lines": [
+    "Exhaust gas leaves the engine hot, fast and wasted.",
+    "Inside the turbine, it spins a wheel like a windmill.",
+    "A shaft carries that spin straight across.",
+    "On the other side, the compressor squeezes fresh air.",
+    "Denser air burns more fuel, so the engine makes more power.",
+    "Same engine size, more air, more power."
+  ]
+}

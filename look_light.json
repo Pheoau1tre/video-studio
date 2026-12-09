@@ -1,0 +1,11 @@
+{
+  "tier": "light",
+  "contrast": 1.06,
+  "brightness": 0.01,
+  "grain": 3,
+  "bloom": 0.0,
+  "vignette": 0.0,
+  "lut": null,
+  "min_background_luma": 235,
+  "note": "white/light tiers: contrast + light grain only. No vignette, no bloom."
+}

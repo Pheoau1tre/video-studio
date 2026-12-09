@@ -1,0 +1,11 @@
+{
+  "note": "Camera presets for 3D templates. Angles in degrees around Z; dist is a multiplier of the fitted distance; ease from STYLE.md.",
+  "presets": {
+    "hero_orbit":       {"angle_start": 20,  "angle_end": 65,  "dist": 1.0,  "elev": 0.46, "ease": "power2.inOut"},
+    "closeup_push":     {"angle_start": 40,  "angle_end": 44,  "dist": 0.58, "elev": 0.40, "ease": "power3.out"},
+    "side_cutaway":     {"angle_start": 90,  "angle_end": 90,  "dist": 0.72, "elev": 0.20, "ease": "power2.inOut"},
+    "exploded_pullback": {"angle_start": 24, "angle_end": 48,  "dist": 1.18, "elev": 0.50, "ease": "power2.out"},
+    "top_view":         {"angle_start": 0,   "angle_end": 12,  "dist": 1.05, "elev": 1.30, "ease": "power2.inOut"},
+    "payoff_pullout":   {"angle_start": 30,  "angle_end": 10,  "dist": 1.25, "elev": 0.45, "ease": "power3.out"}
+  }
+}

@@ -1,0 +1,7 @@
+.venv/
+build/
+out/
+hf/
+models/
+runs/
+*.log

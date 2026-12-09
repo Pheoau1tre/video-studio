@@ -1,0 +1,16 @@
+{
+  "bones": {"upper_arm": 92, "forearm": 96, "thigh": 112, "shin": 108},
+  "note": "angles in degrees, 0 = straight down, positive rotates toward +X (screen right). elbow/knee is a bend added to the parent angle; positive bends clockwise.",
+  "poses": {
+    "idle":     {"dx": 0,   "lean": 0,  "arm": [[8, 6], [-8, -6]],   "leg": [[5, 0], [-5, 0]]},
+    "lean":     {"dx": -34, "lean": -3, "arm": [[-14, 10], [-2, 4]], "leg": [[-8, 2], [4, 0]]},
+    "think":    {"dx": 0,   "lean": 0,  "arm": [[8, 6], [18, 120]],  "leg": [[5, 0], [-5, 0]]},
+    "point_r":  {"dx": 26,  "lean": 2,  "arm": [[8, 6], [96, 2]],    "leg": [[5, 0], [-5, 0]]},
+    "point_l":  {"dx": -26, "lean": -2, "arm": [[-96, -2], [-8, -6]], "leg": [[5, 0], [-5, 0]]},
+    "hands_up": {"dx": 0,   "lean": 0,  "arm": [[-140, -10], [140, 10]], "leg": [[6, 0], [-6, 0]]},
+    "walk_r":   {"dx": 80,  "lean": 2,  "arm": [[-28, -10], [30, 10]], "leg": [[-24, 18], [26, 14]]},
+    "cheer":    {"dx": 0,   "lean": 0,  "arm": [[-160, -10], [160, 10]], "leg": [[7, 0], [-7, 0]]},
+    "point_up": {"dx": 0,   "lean": 0,  "arm": [[8, 6], [162, -8]],  "leg": [[5, 0], [-5, 0]]},
+    "wave":     {"dx": 24,  "lean": 2,  "arm": [[8, 6], [132, -24]], "leg": [[5, 0], [-5, 0]]}
+  }
+}
