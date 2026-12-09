@@ -151,6 +151,21 @@ def ui_panel(x, y, w, h, lines=3):
             f'fill="rgba(57,199,255,0.10)" stroke="{CYAN}" stroke-width="3"/>{bars}</g>')
 
 
+def ik2(S, H, L1, L2):
+    """Two-bone IK: elbow on the circle intersection, bone lengths preserved."""
+    import math
+    dx, dy = H[0] - S[0], H[1] - S[1]
+    d = math.hypot(dx, dy) or 1e-6
+    d = max(abs(L1 - L2) + 1.0, min(d, L1 + L2 - 1.0))
+    ux, uy = dx / d, dy / d
+    a = (L1 * L1 - L2 * L2 + d * d) / (2 * d)
+    h = math.sqrt(max(0.0, L1 * L1 - a * a))
+    mx, my = S[0] + ux * a, S[1] + uy * a
+    e1 = (mx - uy * h, my + ux * h)
+    e2 = (mx + uy * h, my - ux * h)
+    return e1 if abs(e1[0] - 540) >= abs(e2[0] - 540) else e2
+
+
 def ik(S, H, bend):
     mx, my = (S[0] + H[0]) / 2, (S[1] + H[1]) / 2
     dx, dy = H[0] - S[0], H[1] - S[1]
@@ -234,11 +249,9 @@ def main():
         <g id="figScale" transform="translate(0,120) translate(540,1350) scale(1.75) translate(-540,-1350)">
         <g id="fig">
           <line id="ulegL" class="limb thick" x1="540" y1="1182" x2="512" y2="1290"/>
-          <line id="flegL" class="limb thin" x1="512" y1="1290" x2="500" y2="1350"/>
+          <line id="flegL" class="limb thin" x1="512" y1="1290" x2="500" y2="1350" marker-end="url(#footDot)"/>
           <line id="ulegR" class="limb thick" x1="540" y1="1182" x2="568" y2="1290"/>
-          <line id="flegR" class="limb thin" x1="568" y1="1290" x2="580" y2="1350"/>
-          <circle id="footL" cx="500" cy="1350" r="10" fill="{INK}"/>
-          <circle id="footR" cx="580" cy="1350" r="10" fill="{INK}"/>
+          <line id="flegR" class="limb thin" x1="568" y1="1290" x2="580" y2="1350" marker-end="url(#footDot)"/>
           <path id="hood" d="M448 1050 Q448 980 540 980 Q632 980 632 1050 Q540 1086 448 1050 Z" fill="#2456D8"/>
           <path id="shirt" d="M500 1014 q40 -14 80 0 q26 8 40 36 v108 q-80 24 -160 0 v-108 q14 -28 40 -36 z" fill="{BLUE}"/>
           <path d="M470 1032 Q540 1002 610 1032" fill="none" stroke="#EAF1FF" stroke-width="5" opacity="0.65"/>
@@ -247,11 +260,9 @@ def main():
           <circle cx="514" cy="1096" r="4" fill="#EAF1FF"/>
           <circle cx="566" cy="1096" r="4" fill="#EAF1FF"/>
           <line id="uarmL" class="limb thick" x1="470" y1="1032" x2="444" y2="1112"/>
-          <line id="farmL" class="limb thin" x1="444" y1="1112" x2="412" y2="1182"/>
+          <line id="farmL" class="limb thin" x1="444" y1="1112" x2="412" y2="1182" marker-end="url(#handDot)"/>
           <line id="uarmR" class="limb thick" x1="610" y1="1032" x2="636" y2="1112"/>
-          <line id="farmR" class="limb thin" x1="636" y1="1112" x2="668" y2="1182"/>
-          <circle id="handL" cx="412" cy="1182" r="10" fill="{INK}"/>
-          <circle id="handR" cx="668" cy="1182" r="10" fill="{INK}"/>
+          <line id="farmR" class="limb thin" x1="636" y1="1112" x2="668" y2="1182" marker-end="url(#handDot)"/>
           <line id="neck" x1="540" y1="1000" x2="540" y2="1024" stroke="{INK}" stroke-width="10" stroke-linecap="round"/>
           <circle id="head" cx="540" cy="930" r="74" fill="#FFFFFF" stroke="{INK}" stroke-width="8"/>
           <circle id="eyeL" cx="516" cy="940" r="7.5" fill="{INK}"/>
@@ -329,18 +340,16 @@ def main():
                 ("R", SH_R, "handR", "uarmR", "farmR", "handR", -20)):
             dx, dy = P[key]
             HAND = (max(180, min(900, S[0] + dx)), max(260, min(1400, S[1] + dy)))
-            E = ik(S, HAND, bend)
+            E = ik2(S, HAND, 170, 160)
             tl.append(f'  tl.to("#{up}", {{attr:{{x1:{S[0]}, y1:{S[1]}, x2:{E[0]:.1f}, y2:{E[1]:.1f}}}, duration:0.45, ease:"power2.inOut"}}, {st});')
             tl.append(f'  tl.to("#{fore}", {{attr:{{x1:{E[0]:.1f}, y1:{E[1]:.1f}, x2:{HAND[0]}, y2:{HAND[1]}}}, duration:0.45, ease:"power2.inOut"}}, {st});')
-            tl.append(f'  tl.to("#{hand}", {{attr:{{cx:{HAND[0]}, cy:{HAND[1]}}}, duration:0.45, ease:"power2.inOut"}}, {st});')
         for key, up, fore, foot, bend in (("footL", "ulegL", "flegL", "footL", 0),
                                           ("footR", "ulegR", "flegR", "footR", 0)):
             dx, dy = P[key]
             F = (HIP[0] + dx, HIP[1] + dy)
-            K = ik(HIP, F, bend)
+            K = ik2(HIP, F, 190, 190)
             tl.append(f'  tl.to("#{up}", {{attr:{{x2:{K[0]:.1f}, y2:{K[1]:.1f}}}, duration:0.45, ease:"power2.inOut"}}, {st});')
             tl.append(f'  tl.to("#{fore}", {{attr:{{x1:{K[0]:.1f}, y1:{K[1]:.1f}, x2:{F[0]}, y2:{F[1]}}}, duration:0.45, ease:"power2.inOut"}}, {st});')
-            tl.append(f'  tl.to("#{foot}", {{attr:{{cx:{F[0]}, cy:{F[1]}}}, duration:0.45, ease:"power2.inOut"}}, {st});')
         tl.append(f'  tl.fromTo("#shirt", {{scaleY:1}}, {{scaleY:0.96, duration:0.12, yoyo:true, repeat:1, svgOrigin:"540 1160"}}, {st + 0.04});')
         if pose == "walk_r":
             tl.append(f'  tl.fromTo("#fig", {{x:-160}}, {{x:{P["dx"]}, duration:0.7, ease:"power2.out"}}, {st});')
@@ -348,8 +357,9 @@ def main():
         tl.append(f'  tl.to("#fig", {{y:-16, duration:0.2, yoyo:true, repeat:1, ease:"power2.out"}}, {mid});')
         tl.append(f'  tl.to("#farmR", {{attr:{{y2:"-=22"}}, duration:0.24, yoyo:true, repeat:1, ease:"power2.inOut"}}, {mid});')
         tl.append(f'  tl.to("#shirt", {{rotation:{P["lean"] + (2 if P["lean"] >= 0 else -2)}, duration:0.3, yoyo:true, repeat:1, svgOrigin:"540 1160"}}, {mid});')
-        if dur > 4.0:
-            mid2 = st + dur * 0.74
+        tl.append(f'  tl.to("#figScale", {{y:"-=6", duration:0.2, yoyo:true, repeat:1, ease:"power2.out"}}, {st + 0.15});')
+        if True:
+            mid2 = st + dur * 0.76
             tl.append(f'  tl.to("#farmL", {{attr:{{y2:"-=24"}}, duration:0.2, yoyo:true, repeat:1, ease:"power2.inOut"}}, {mid2});')
             tl.append(f'  tl.to("#figScale", {{y:"-=8", duration:0.2, yoyo:true, repeat:1, ease:"power2.out"}}, {mid2});')
         if line["prop"]:
