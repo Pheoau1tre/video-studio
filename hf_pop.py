@@ -73,14 +73,25 @@ if os.environ.get("SAMPLE"):
     LINES = SAMPLE_LINES
 
 EXPR = {
-    "neutral": ("M518 968 q22 13 44 0", 0, 0),
-    "worried": ("M518 976 q22 -12 44 0", -10, 10),
-    "determined": ("M518 972 q22 6 44 0", 7, -7),
-    "happy": ("M514 964 q26 20 52 0", -6, 6),
+    # mouth path, brow L, brow R, eye mode
+    "neutral":   ("M518 968 q22 13 44 0", 0, 0, "dots"),
+    "worried":   ("M518 976 q22 -12 44 0", -12, 12, "dots"),
+    "determined":("M518 972 q22 6 44 0", 8, -8, "dots"),
+    "happy":     ("M512 962 q28 22 56 0", -6, 6, "happy"),
+    "surprised": ("M540 962 m-10 0 a10 10 0 1 0 20 0 a10 10 0 1 0 -20 0", 0, 0, "wide"),
+    "angry":     ("M518 976 q22 -10 44 0", 14, -14, "angry"),
+    "closed":    ("M518 970 q22 4 44 0", 0, 0, "closed"),
+}
+EYE = {
+    "dots":    (1, 0, "", ""),
+    "happy":   (0, 1, "M504 940 q12 14 24 0", "M552 940 q12 14 24 0"),
+    "closed":  (0, 1, "M504 940 h24", "M552 940 h24"),
+    "angry":   (0, 1, "M504 936 l24 10", "M552 946 l24 -10"),
+    "wide":    (1, 0, "", ""),
 }
 POSE_FACE = {"think": "worried", "point_r": "determined", "point_l": "determined",
              "point_up": "determined", "cheer": "happy", "wave": "happy",
-             "hands_up": "worried", "walk_r": "neutral", "stand": "neutral",
+             "hands_up": "surprised", "walk_r": "neutral", "stand": "neutral",
              "lean": "neutral"}
 
 SEAMS = ["cut", "slide", "wipe"]
@@ -245,6 +256,10 @@ def main():
           <circle id="head" cx="540" cy="930" r="74" fill="#FFFFFF" stroke="{INK}" stroke-width="8"/>
           <circle id="eyeL" cx="516" cy="940" r="7.5" fill="{INK}"/>
           <circle id="eyeR" cx="564" cy="940" r="7.5" fill="{INK}"/>
+          <path id="eyeArcL" d="M504 940 q12 14 24 0" fill="none" stroke="{INK}" stroke-width="7" stroke-linecap="round" opacity="0"/>
+          <path id="eyeArcR" d="M552 940 q12 14 24 0" fill="none" stroke="{INK}" stroke-width="7" stroke-linecap="round" opacity="0"/>
+          <path id="eyeBigL" d="" fill="none" stroke="{INK}" stroke-width="7" stroke-linecap="round" opacity="0"/>
+          <path id="eyeBigR" d="" fill="none" stroke="{INK}" stroke-width="7" stroke-linecap="round" opacity="0"/>
           <line id="browL" x1="502" y1="920" x2="528" y2="918" stroke="{INK}" stroke-width="6" stroke-linecap="round"/>
           <line id="browR" x1="552" y1="918" x2="578" y2="920" stroke="{INK}" stroke-width="6" stroke-linecap="round"/>
           <path id="mouth" d="M518 968 q22 13 44 0" fill="none" stroke="{INK}" stroke-width="6" stroke-linecap="round"/>
@@ -298,8 +313,14 @@ def main():
         P = POSES[pose]
         tl.append(f'  tl.to("#fig", {{x:{P["dx"]}, rotation:{P["lean"]}, svgOrigin:"540 962", duration:0.3, ease:"power3.out"}}, {st});')
         face = POSE_FACE.get(pose, "neutral")
-        m, bl, br = EXPR[face]
+        m, bl, br, eye = EXPR[face]
+        dots, arc, dl, dr = EYE[eye]
         tl.append(f'  tl.to("#mouth", {{attr:{{d:"{m}"}}, duration:0.18}}, {st});')
+        tl.append(f'  tl.set("#eyeL, #eyeR", {{opacity:{dots}}}, {st});')
+        tl.append(f'  tl.set("#eyeArcL, #eyeArcR", {{opacity:{arc}}}, {st});')
+        if dl:
+            tl.append(f'  tl.set("#eyeArcL", {{attr:{{d:"{dl}"}}}}, {st});')
+            tl.append(f'  tl.set("#eyeArcR", {{attr:{{d:"{dr}"}}}}, {st});')
         tl.append(f'  tl.to("#browL", {{rotation:{bl}, svgOrigin:"515 920", duration:0.18}}, {st});')
         tl.append(f'  tl.to("#browR", {{rotation:{br}, svgOrigin:"565 920", duration:0.18}}, {st});')
         tl.append(f'  tl.to("#shadow", {{attr:{{cx:{540 + P["dx"]}, rx:{120 + abs(P["dx"]) * 0.2}}}, duration:0.3}}, {st});')
