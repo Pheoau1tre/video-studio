@@ -67,7 +67,7 @@ POSES = {
 SAMPLE_LINES = [
     ("point_r", "", "You sit down to work, and instantly want to escape."),
     ("think", "clock", "That is not laziness. Your brain is dodging a bad feeling."),
-    ("point_r", "check", "Make the first step small enough to refuse."),
+    ("cheer", "check", "Make the first step small enough to refuse."),
 ]
 if os.environ.get("SAMPLE"):
     LINES = SAMPLE_LINES
