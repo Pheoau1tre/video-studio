@@ -45,23 +45,23 @@ LINES = [
     ("wave", "", "Follow for one idea a day."),
 ]
 
-SH_L = (476, 880)
-SH_R = (604, 880)
-HIP = (540, 1180)
+SH_L = (470, 1032)
+SH_R = (610, 1032)
+HIP = (540, 1182)
 FLOOR = 1350
 
 # dx shifts the whole figure; limb endpoints relative to joints
 POSES = {
-    "stand":    {"dx": 0,   "handL": (-70, 300), "handR": (70, 300), "footL": (-55, 380), "footR": (55, 380), "lean": 0},
-    "lean":     {"dx": -30, "handL": (-95, 280), "handR": (40, 300), "footL": (-70, 375), "footR": (40, 380), "lean": -2},
-    "think":    {"dx": 0,   "handL": (-70, 300), "handR": (95, -40), "footL": (-55, 380), "footR": (55, 380), "lean": 0},
-    "point_r":  {"dx": 20,  "handL": (-70, 300), "handR": (300, 60), "footL": (-55, 380), "footR": (55, 380), "lean": 2},
-    "point_l":  {"dx": -20, "handL": (-300, 60), "handR": (70, 300), "footL": (-55, 380), "footR": (55, 380), "lean": -2},
-    "hands_up": {"dx": 0,   "handL": (-200, -200), "handR": (200, -200), "footL": (-55, 380), "footR": (55, 380), "lean": 0},
-    "walk_r":   {"dx": 70,  "handL": (-90, 260), "handR": (95, 250), "footL": (-110, 375), "footR": (120, 360), "lean": 2},
-    "cheer":    {"dx": 0,   "handL": (-190, -280), "handR": (190, -280), "footL": (-58, 378), "footR": (58, 378), "lean": 0},
-    "point_up": {"dx": 0,   "handL": (-70, 300), "handR": (90, -300), "footL": (-55, 380), "footR": (55, 380), "lean": 0},
-    "wave":     {"dx": 20,  "handL": (-70, 300), "handR": (220, -120), "footL": (-55, 380), "footR": (55, 380), "lean": 2},
+    "stand":    {"dx": 0,   "handL": (-58, 150), "handR": (58, 150), "footL": (-40, 168), "footR": (40, 168), "lean": 0},
+    "lean":     {"dx": -34, "handL": (-72, 140), "handR": (26, 152), "footL": (-52, 164), "footR": (30, 170), "lean": -3},
+    "think":    {"dx": 0,   "handL": (-58, 150), "handR": (62, 34), "footL": (-40, 168), "footR": (40, 168), "lean": 0},
+    "point_r":  {"dx": 26,  "handL": (-58, 150), "handR": (196, 18), "footL": (-40, 168), "footR": (40, 168), "lean": 2},
+    "point_l":  {"dx": -26, "handL": (-196, 18), "handR": (58, 150), "footL": (-40, 168), "footR": (40, 168), "lean": -2},
+    "hands_up": {"dx": 0,   "handL": (-104, -126), "handR": (104, -126), "footL": (-46, 166), "footR": (46, 166), "lean": 0},
+    "walk_r":   {"dx": 80,  "handL": (-64, 138), "handR": (72, 132), "footL": (-52, 170), "footR": (62, 158), "lean": 2},
+    "cheer":    {"dx": 0,   "handL": (-120, -148), "handR": (120, -148), "footL": (-38, 168), "footR": (38, 168), "lean": 0},
+    "point_up": {"dx": 0,   "handL": (-58, 150), "handR": (56, -170), "footL": (-40, 168), "footR": (40, 168), "lean": 0},
+    "wave":     {"dx": 24,  "handL": (-58, 150), "handR": (146, -74), "footL": (-40, 168), "footR": (40, 168), "lean": 2},
 }
 
 SAMPLE_LINES = [
@@ -218,36 +218,40 @@ def main():
           <feDisplacementMap in="SourceGraphic" in2="n" scale="0.9"/>
         </filter>
       </defs>
-      <ellipse id="shadow" cx="540" cy="1560" rx="160" ry="16" fill="rgba(20,24,32,0.10)"/>
+      <ellipse id="shadow" cx="540" cy="1452" rx="150" ry="16" fill="rgba(20,24,32,0.10)"/>
       <g id="world">
-        <g id="figScale" transform="translate(540,1180) scale(1.0) translate(-540,-1180)">
+        <g id="figScale" transform="translate(0,120) translate(540,1350) scale(1.75) translate(-540,-1350)">
         <g id="fig">
-          <line id="ulegL" class="limb" x1="512" y1="1180" x2="486" y2="1370"/>
-          <line id="flegL" class="limb" x1="486" y1="1370" x2="457" y2="1560" marker-end="url(#footDot)"/>
-          <line id="ulegR" class="limb" x1="568" y1="1180" x2="594" y2="1370"/>
-          <line id="flegR" class="limb" x1="594" y1="1370" x2="623" y2="1560" marker-end="url(#footDot)"/>
-          <path id="hood" d="M462 900 Q462 812 540 812 Q618 812 618 900 Q540 940 462 900 Z" fill="#2456D8"/>
-          <path id="shirt" d="M500 852 q40 -14 80 0 q34 14 44 58 v250 q-84 26 -168 0 v-250 q10 -44 44 -58 z" fill="{BLUE}"/>
-          <path d="M470 902 Q540 872 610 902" fill="none" stroke="#EAF1FF" stroke-width="5" opacity="0.6"/>
-          <line x1="518" y1="900" x2="516" y2="968" stroke="#EAF1FF" stroke-width="4" stroke-linecap="round"/>
-          <line x1="562" y1="900" x2="564" y2="968" stroke="#EAF1FF" stroke-width="4" stroke-linecap="round"/>
-          <circle cx="516" cy="970" r="4" fill="#EAF1FF"/>
-          <circle cx="564" cy="970" r="4" fill="#EAF1FF"/>
-          <line id="uarmL" class="limb" x1="476" y1="880" x2="446" y2="1032"/>
-          <line id="farmL" class="limb" x1="446" y1="1032" x2="406" y2="1180" marker-end="url(#handDot)"/>
-          <line id="uarmR" class="limb" x1="604" y1="880" x2="634" y2="1032"/>
-          <line id="farmR" class="limb" x1="634" y1="1032" x2="674" y2="1180" marker-end="url(#handDot)"/>
-          <line id="neck" x1="540" y1="818" x2="540" y2="860" stroke="{INK}" stroke-width="10" stroke-linecap="round"/>
-          <circle id="head" cx="540" cy="700" r="120" fill="#FFFFFF" stroke="{INK}" stroke-width="9"/>
-          <circle id="eyeL" cx="510" cy="712" r="9" fill="{INK}"/>
-          <circle id="eyeR" cx="570" cy="712" r="9" fill="{INK}"/>
-          <line id="browL" x1="490" y1="684" x2="526" y2="682" stroke="{INK}" stroke-width="7" stroke-linecap="round"/>
-          <line id="browR" x1="554" y1="682" x2="590" y2="684" stroke="{INK}" stroke-width="7" stroke-linecap="round"/>
-          <path id="mouth" d="M516 748 q24 16 48 0" fill="none" stroke="{INK}" stroke-width="7" stroke-linecap="round"/>
-          <g transform="rotate(-3 540 660)">
-            <path id="beanie" d="M456 664 q0 -88 84 -88 q84 0 84 88 z" fill="{RED}"/>
-            <rect x="450" y="652" width="180" height="20" rx="10" fill="#FF6B5E"/>
-            <path d="M456 662 h168" stroke="#D8453A" stroke-width="3" stroke-dasharray="6 5" fill="none" opacity="0.8"/>
+          <line id="ulegL" class="limb thick" x1="540" y1="1182" x2="512" y2="1290"/>
+          <line id="flegL" class="limb thin" x1="512" y1="1290" x2="500" y2="1350"/>
+          <line id="ulegR" class="limb thick" x1="540" y1="1182" x2="568" y2="1290"/>
+          <line id="flegR" class="limb thin" x1="568" y1="1290" x2="580" y2="1350"/>
+          <circle id="footL" cx="500" cy="1350" r="10" fill="{INK}"/>
+          <circle id="footR" cx="580" cy="1350" r="10" fill="{INK}"/>
+          <path id="hood" d="M448 1050 Q448 980 540 980 Q632 980 632 1050 Q540 1086 448 1050 Z" fill="#2456D8"/>
+          <path id="shirt" d="M500 1014 q40 -14 80 0 q26 8 40 36 v108 q-80 24 -160 0 v-108 q14 -28 40 -36 z" fill="{BLUE}"/>
+          <path d="M470 1032 Q540 1002 610 1032" fill="none" stroke="#EAF1FF" stroke-width="5" opacity="0.65"/>
+          <line x1="518" y1="1050" x2="514" y2="1094" stroke="#EAF1FF" stroke-width="4" stroke-linecap="round"/>
+          <line x1="562" y1="1050" x2="566" y2="1094" stroke="#EAF1FF" stroke-width="4" stroke-linecap="round"/>
+          <circle cx="514" cy="1096" r="4" fill="#EAF1FF"/>
+          <circle cx="566" cy="1096" r="4" fill="#EAF1FF"/>
+          <line id="uarmL" class="limb thick" x1="470" y1="1032" x2="444" y2="1112"/>
+          <line id="farmL" class="limb thin" x1="444" y1="1112" x2="412" y2="1182"/>
+          <line id="uarmR" class="limb thick" x1="610" y1="1032" x2="636" y2="1112"/>
+          <line id="farmR" class="limb thin" x1="636" y1="1112" x2="668" y2="1182"/>
+          <circle id="handL" cx="412" cy="1182" r="10" fill="{INK}"/>
+          <circle id="handR" cx="668" cy="1182" r="10" fill="{INK}"/>
+          <line id="neck" x1="540" y1="1000" x2="540" y2="1024" stroke="{INK}" stroke-width="10" stroke-linecap="round"/>
+          <circle id="head" cx="540" cy="930" r="74" fill="#FFFFFF" stroke="{INK}" stroke-width="8"/>
+          <circle id="eyeL" cx="516" cy="940" r="7.5" fill="{INK}"/>
+          <circle id="eyeR" cx="564" cy="940" r="7.5" fill="{INK}"/>
+          <line id="browL" x1="502" y1="920" x2="528" y2="918" stroke="{INK}" stroke-width="6" stroke-linecap="round"/>
+          <line id="browR" x1="552" y1="918" x2="578" y2="920" stroke="{INK}" stroke-width="6" stroke-linecap="round"/>
+          <path id="mouth" d="M518 968 q22 13 44 0" fill="none" stroke="{INK}" stroke-width="6" stroke-linecap="round"/>
+          <g transform="rotate(-3 540 900)">
+            <path id="beanie" d="M458 898 q0 -96 82 -96 q82 0 82 96 z" fill="{RED}"/>
+            <rect x="450" y="886" width="180" height="20" rx="10" fill="#FF6B5E"/>
+            <path d="M456 896 h168" stroke="#D8453A" stroke-width="3" stroke-dasharray="6 5" fill="none" opacity="0.8"/>
           </g>
         </g></g>
         <g id="prop_bulb" class="prop" transform="translate(790,430)">
@@ -299,21 +303,23 @@ def main():
         tl.append(f'  tl.to("#browL", {{rotation:{bl}, svgOrigin:"515 920", duration:0.18}}, {st});')
         tl.append(f'  tl.to("#browR", {{rotation:{br}, svgOrigin:"565 920", duration:0.18}}, {st});')
         tl.append(f'  tl.to("#shadow", {{attr:{{cx:{540 + P["dx"]}, rx:{120 + abs(P["dx"]) * 0.2}}}, duration:0.3}}, {st});')
-        for side, S, key, up, fore, bend in (
-                ("L", SH_L, "handL", "uarmL", "farmL", 20),
-                ("R", SH_R, "handR", "uarmR", "farmR", -20)):
+        for side, S, key, up, fore, hand, bend in (
+                ("L", SH_L, "handL", "uarmL", "farmL", "handL", 20),
+                ("R", SH_R, "handR", "uarmR", "farmR", "handR", -20)):
             dx, dy = P[key]
             HAND = (max(180, min(900, S[0] + dx)), max(260, min(1400, S[1] + dy)))
             E = ik(S, HAND, bend)
             tl.append(f'  tl.to("#{up}", {{attr:{{x1:{S[0]}, y1:{S[1]}, x2:{E[0]:.1f}, y2:{E[1]:.1f}}}, duration:0.45, ease:"power2.inOut"}}, {st});')
             tl.append(f'  tl.to("#{fore}", {{attr:{{x1:{E[0]:.1f}, y1:{E[1]:.1f}, x2:{HAND[0]}, y2:{HAND[1]}}}, duration:0.45, ease:"power2.inOut"}}, {st});')
-        for key, up, fore, bend in (("footL", "ulegL", "flegL", 0),
-                                    ("footR", "ulegR", "flegR", 0)):
+            tl.append(f'  tl.to("#{hand}", {{attr:{{cx:{HAND[0]}, cy:{HAND[1]}}}, duration:0.45, ease:"power2.inOut"}}, {st});')
+        for key, up, fore, foot, bend in (("footL", "ulegL", "flegL", "footL", 0),
+                                          ("footR", "ulegR", "flegR", "footR", 0)):
             dx, dy = P[key]
             F = (HIP[0] + dx, HIP[1] + dy)
             K = ik(HIP, F, bend)
             tl.append(f'  tl.to("#{up}", {{attr:{{x2:{K[0]:.1f}, y2:{K[1]:.1f}}}, duration:0.45, ease:"power2.inOut"}}, {st});')
             tl.append(f'  tl.to("#{fore}", {{attr:{{x1:{K[0]:.1f}, y1:{K[1]:.1f}, x2:{F[0]}, y2:{F[1]}}}, duration:0.45, ease:"power2.inOut"}}, {st});')
+            tl.append(f'  tl.to("#{foot}", {{attr:{{cx:{F[0]}, cy:{F[1]}}}, duration:0.45, ease:"power2.inOut"}}, {st});')
         tl.append(f'  tl.fromTo("#shirt", {{scaleY:1}}, {{scaleY:0.96, duration:0.12, yoyo:true, repeat:1, svgOrigin:"540 1160"}}, {st + 0.04});')
         if pose == "walk_r":
             tl.append(f'  tl.fromTo("#fig", {{x:-160}}, {{x:{P["dx"]}, duration:0.7, ease:"power2.out"}}, {st});')

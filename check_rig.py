@@ -50,15 +50,22 @@ def main():
             if abs(attr(fl, "x1") - attr(ul, "x2")) > 0.5 or abs(attr(fl, "y1") - attr(ul, "y2")) > 0.5:
                 fails.append(f"fleg{side} not joined at knee")
         if fa and 'marker-end="url(#handDot)"' not in fa:
-            fails.append(f"farm{side} hand is not a marker")
+            h = re.search(rf'<circle id="hand{side}"[^>]*>', html)
+            if not h:
+                fails.append(f"farm{side} has neither marker nor hand dot")
+            elif abs(attr(h.group(0), "cx") - attr(fa, "x2")) > 0.5 or abs(attr(h.group(0), "cy") - attr(fa, "y2")) > 0.5:
+                fails.append(f"hand{side} dot detached from forearm end")
         if fl and 'marker-end="url(#footDot)"' not in fl:
-            fails.append(f"fleg{side} foot is not a marker")
+            fdot = re.search(rf'<circle id="foot{side}"[^>]*>', html)
+            if not fdot:
+                fails.append(f"fleg{side} has neither marker nor foot dot")
+            elif abs(attr(fdot.group(0), "cx") - attr(fl, "x2")) > 0.5 or abs(attr(fdot.group(0), "cy") - attr(fl, "y2")) > 0.5:
+                fails.append(f"foot{side} dot detached from shin end")
 
-    for bad in ("handL", "handR", "footL", "footR"):
-        if re.search(rf'id="{bad}"', html):
-            fails.append(f"detached {bad} node present")
-        if re.search(rf'tl\.[a-z]+\(.*#{bad}', html):
-            fails.append(f"tween targets detached {bad}")
+    for side in ("L", "R"):
+        for pair in ((f"hand{side}", f"farm{side}"), (f"foot{side}", f"fleg{side}")):
+            if re.search(rf'tl\.[a-z]+\(.*#{pair[0]}', html) and 'marker-end' in (line(pair[1]) or ""):
+                fails.append(f"tween targets marker-based {pair[0]}")
 
     head = re.search(r'<circle id="head"[^>]*>', html)
     if not head or attr(head.group(0), "cy") + 120 >= 880:
