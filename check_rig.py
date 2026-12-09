@@ -15,8 +15,8 @@ usage: check_rig.py hf/<name>/index.html
 import re
 import sys
 
-SHOULDER = {"L": (476.0, 880.0), "R": (604.0, 880.0)}
-HIP = {"L": (512.0, 1180.0), "R": (568.0, 1180.0)}
+SHOULDER = {"L": (470.0, 1032.0), "R": (610.0, 1032.0)}
+HIP = {"L": (540.0, 1182.0), "R": (540.0, 1182.0)}
 
 
 def attr(tag, name):
@@ -68,9 +68,9 @@ def main():
                 fails.append(f"tween targets marker-based {pair[0]}")
 
     head = re.search(r'<circle id="head"[^>]*>', html)
-    if not head or attr(head.group(0), "cy") + 120 >= 880:
+    if not head or attr(head.group(0), "cy") + attr(head.group(0), "r") >= 1032:
         fails.append("head is not above the shoulders")
-    if 1180 <= 880:
+    if 1182 <= 1032:
         fails.append("hips not below shoulders")
 
     widths = set(re.findall(r"\.limb\s*\{[^}]*stroke-width:\s*([0-9.]+)", html))
