@@ -47,25 +47,29 @@ LINES = [
 
 SH_L = (470, 1032)
 SH_R = (610, 1032)
-HIP = (540, 1182)
+HIP_L = (526, 1190)
+HIP_R = (554, 1190)
 FLOOR = 1350
 
 # dx shifts the whole figure; limb endpoints relative to joints
 POSES = {
-    "stand":    {"dx": 0,   "handL": (-58, 150), "handR": (58, 150), "footL": (-40, 168), "footR": (40, 168), "lean": 0},
-    "lean":     {"dx": -34, "handL": (-72, 140), "handR": (26, 152), "footL": (-52, 164), "footR": (30, 170), "lean": -3},
-    "think":    {"dx": 0,   "handL": (-58, 150), "handR": (62, 34), "footL": (-40, 168), "footR": (40, 168), "lean": 0},
-    "point_r":  {"dx": 26,  "handL": (-58, 150), "handR": (196, 18), "footL": (-40, 168), "footR": (40, 168), "lean": 2},
-    "point_l":  {"dx": -26, "handL": (-196, 18), "handR": (58, 150), "footL": (-40, 168), "footR": (40, 168), "lean": -2},
-    "hands_up": {"dx": 0,   "handL": (-104, -126), "handR": (104, -126), "footL": (-46, 166), "footR": (46, 166), "lean": 0},
-    "walk_r":   {"dx": 80,  "handL": (-64, 138), "handR": (72, 132), "footL": (-52, 170), "footR": (62, 158), "lean": 2},
-    "cheer":    {"dx": 0,   "handL": (-120, -148), "handR": (120, -148), "footL": (-38, 168), "footR": (38, 168), "lean": 0},
-    "point_up": {"dx": 0,   "handL": (-58, 150), "handR": (56, -170), "footL": (-40, 168), "footR": (40, 168), "lean": 0},
-    "wave":     {"dx": 24,  "handL": (-58, 150), "handR": (146, -74), "footL": (-40, 168), "footR": (40, 168), "lean": 2},
+    "stand":    {"dx": 0,   "handL": (-58, 150), "handR": (58, 150), "footL": (-26, 160), "footR": (26, 160), "lean": 0},
+    "lean":     {"dx": -30, "handL": (-72, 140), "handR": (26, 152), "footL": (-30, 158), "footR": (24, 162), "lean": -3},
+    "think":    {"dx": 0,   "handL": (-58, 150), "handR": (62, 34), "footL": (-26, 160), "footR": (26, 160), "lean": 0},
+    "point_r":  {"dx": 26,  "handL": (-58, 150), "handR": (196, 18), "footL": (-26, 160), "footR": (26, 160), "lean": 2},
+    "point_l":  {"dx": -26, "handL": (-196, 18), "handR": (58, 150), "footL": (-26, 160), "footR": (26, 160), "lean": -2},
+    "hands_up": {"dx": 0,   "handL": (-104, -126), "handR": (104, -126), "footL": (-30, 160), "footR": (30, 160), "lean": 0},
+    "walk_r":   {"dx": 80,  "handL": (-64, 138), "handR": (72, 132), "footL": (-45, 158), "footR": (48, 150), "lean": 2},
+    "cheer":    {"dx": 0,   "handL": (-120, -148), "handR": (120, -148), "footL": (-30, 160), "footR": (30, 160), "lean": 0},
+    "point_up": {"dx": 0,   "handL": (-58, 150), "handR": (56, -170), "footL": (-26, 160), "footR": (26, 160), "lean": 0},
+    "wave":     {"dx": 24,  "handL": (-58, 150), "handR": (146, -74), "footL": (-26, 160), "footR": (26, 160), "lean": 2},
+    "sit":      {"seat": True, "dx": 0,  "handL": (-70, 150), "handR": (70, 150), "footL": (-55, 185), "footR": (55, 185), "lean": 0},
+    "sit_lean": {"seat": True, "dx": -20, "handL": (-85, 140), "handR": (30, 150), "footL": (-58, 180), "footR": (50, 188), "lean": -2},
+    "sit_cheer":{"seat": True, "dx": 0,  "handL": (-110, -120), "handR": (110, -120), "footL": (-55, 185), "footR": (55, 185), "lean": 0},
 }
 
 SAMPLE_LINES = [
-    ("point_r", "", "You sit down to work, and instantly want to escape."),
+    ("sit", "", "You sit down to work, and instantly want to escape."),
     ("think", "clock", "That is not laziness. Your brain is dodging a bad feeling."),
     ("cheer", "check", "Make the first step small enough to refuse."),
 ]
@@ -89,7 +93,8 @@ EYE = {
     "angry":   (0, 1, "M504 936 l24 10", "M552 946 l24 -10"),
     "wide":    (1, 0, "", ""),
 }
-POSE_FACE = {"think": "worried", "point_r": "determined", "point_l": "determined",
+POSE_FACE = {"sit": "neutral", "sit_lean": "worried", "sit_cheer": "happy",
+             "think": "worried", "point_r": "determined", "point_l": "determined",
              "point_up": "determined", "cheer": "happy", "wave": "happy",
              "hands_up": "surprised", "walk_r": "neutral", "stand": "neutral",
              "lean": "neutral"}
@@ -246,12 +251,18 @@ def main():
       </defs>
       <ellipse id="shadow" cx="540" cy="1452" rx="150" ry="16" fill="rgba(20,24,32,0.10)"/>
       <g id="world">
+        <g id="chair" opacity="0">
+          <rect x="452" y="1192" width="176" height="18" rx="8" fill="#2456D8"/>
+          <rect x="452" y="1002" width="16" height="176" rx="6" fill="#2456D8"/>
+          <rect x="612" y="1186" width="14" height="150" fill="#1E3FA8"/>
+          <rect x="470" y="1186" width="14" height="150" fill="#1E3FA8"/>
+        </g>
         <g id="figScale" transform="translate(0,120) translate(540,1350) scale(1.75) translate(-540,-1350)">
         <g id="fig">
-          <line id="ulegL" class="limb thick" x1="540" y1="1182" x2="512" y2="1290"/>
-          <line id="flegL" class="limb thin" x1="512" y1="1290" x2="500" y2="1350" marker-end="url(#footDot)"/>
-          <line id="ulegR" class="limb thick" x1="540" y1="1182" x2="568" y2="1290"/>
-          <line id="flegR" class="limb thin" x1="568" y1="1290" x2="580" y2="1350" marker-end="url(#footDot)"/>
+          <line id="ulegL" class="limb thick" x1="526" y1="1190" x2="508" y2="1300"/>
+          <line id="flegL" class="limb thin" x1="508" y1="1300" x2="500" y2="1350" marker-end="url(#footDot)"/>
+          <line id="ulegR" class="limb thick" x1="554" y1="1190" x2="572" y2="1300"/>
+          <line id="flegR" class="limb thin" x1="572" y1="1300" x2="580" y2="1350" marker-end="url(#footDot)"/>
           <path id="hood" d="M448 1050 Q448 980 540 980 Q632 980 632 1050 Q540 1086 448 1050 Z" fill="#2456D8"/>
           <path id="shirt" d="M500 1014 q40 -14 80 0 q26 8 40 36 v108 q-80 24 -160 0 v-108 q14 -28 40 -36 z" fill="{BLUE}"/>
           <path d="M470 1032 Q540 1002 610 1032" fill="none" stroke="#EAF1FF" stroke-width="5" opacity="0.65"/>
@@ -343,12 +354,17 @@ def main():
             E = ik2(S, HAND, 170, 160)
             tl.append(f'  tl.to("#{up}", {{attr:{{x1:{S[0]}, y1:{S[1]}, x2:{E[0]:.1f}, y2:{E[1]:.1f}}}, duration:0.45, ease:"power2.inOut"}}, {st});')
             tl.append(f'  tl.to("#{fore}", {{attr:{{x1:{E[0]:.1f}, y1:{E[1]:.1f}, x2:{HAND[0]}, y2:{HAND[1]}}}, duration:0.45, ease:"power2.inOut"}}, {st});')
-        for key, up, fore, foot, bend in (("footL", "ulegL", "flegL", "footL", 0),
-                                          ("footR", "ulegR", "flegR", "footR", 0)):
+        seat = P.get("seat", False)
+        hip_y = 1205 if seat else 1190
+        tl.append(f'  tl.to("#figScale", {{y:{15 if seat else 0}, duration:0.35, ease:"power2.out"}}, {st});')
+        tl.append(f'  tl.set("#chair", {{opacity:{1 if seat else 0}}}, {st});')
+        for side, key, up, fore, foot, bend in (("L", "footL", "ulegL", "flegL", "footL", 0),
+                                                ("R", "footR", "ulegR", "flegR", "footR", 0)):
             dx, dy = P[key]
-            F = (HIP[0] + dx, HIP[1] + dy)
-            K = ik2(HIP, F, 190, 190)
-            tl.append(f'  tl.to("#{up}", {{attr:{{x2:{K[0]:.1f}, y2:{K[1]:.1f}}}, duration:0.45, ease:"power2.inOut"}}, {st});')
+            H0 = HIP_L if side == "L" else HIP_R
+            F = (H0[0] + dx, hip_y + dy)
+            K = ik2((H0[0], hip_y), F, 190, 190)
+            tl.append(f'  tl.to("#{up}", {{attr:{{x1:{H0[0]}, y1:{hip_y}, x2:{K[0]:.1f}, y2:{K[1]:.1f}}}, duration:0.45, ease:"power2.inOut"}}, {st});')
             tl.append(f'  tl.to("#{fore}", {{attr:{{x1:{K[0]:.1f}, y1:{K[1]:.1f}, x2:{F[0]}, y2:{F[1]}}}, duration:0.45, ease:"power2.inOut"}}, {st});')
         tl.append(f'  tl.fromTo("#shirt", {{scaleY:1}}, {{scaleY:0.96, duration:0.12, yoyo:true, repeat:1, svgOrigin:"540 1160"}}, {st + 0.04});')
         if pose == "walk_r":
@@ -357,7 +373,7 @@ def main():
         tl.append(f'  tl.to("#fig", {{y:-16, duration:0.2, yoyo:true, repeat:1, ease:"power2.out"}}, {mid});')
         tl.append(f'  tl.to("#farmR", {{attr:{{y2:"-=22"}}, duration:0.24, yoyo:true, repeat:1, ease:"power2.inOut"}}, {mid});')
         tl.append(f'  tl.to("#shirt", {{rotation:{P["lean"] + (2 if P["lean"] >= 0 else -2)}, duration:0.3, yoyo:true, repeat:1, svgOrigin:"540 1160"}}, {mid});')
-        tl.append(f'  tl.to("#figScale", {{y:"-=6", duration:0.2, yoyo:true, repeat:1, ease:"power2.out"}}, {st + 0.15});')
+        tl.append(f'  tl.fromTo("#rig", {{y:0}}, {{y:-9, duration:0.22, yoyo:true, repeat:1, ease:"power2.out"}}, {st + 0.15});')
         if True:
             mid2 = st + dur * 0.76
             tl.append(f'  tl.to("#farmL", {{attr:{{y2:"-=24"}}, duration:0.2, yoyo:true, repeat:1, ease:"power2.inOut"}}, {mid2});')

@@ -16,7 +16,7 @@ import re
 import sys
 
 SHOULDER = {"L": (470.0, 1032.0), "R": (610.0, 1032.0)}
-HIP = {"L": (540.0, 1182.0), "R": (540.0, 1182.0)}
+HIP = {"L": (526.0, 1190.0), "R": (554.0, 1190.0)}
 
 
 def attr(tag, name):
@@ -70,7 +70,7 @@ def main():
     head = re.search(r'<circle id="head"[^>]*>', html)
     if not head or attr(head.group(0), "cy") + attr(head.group(0), "r") >= 1032:
         fails.append("head is not above the shoulders")
-    if 1182 <= 1032:
+    if 1190 <= 1032:
         fails.append("hips not below shoulders")
 
     widths = set(re.findall(r"\.limb\s*\{[^}]*stroke-width:\s*([0-9.]+)", html))
