@@ -1,7 +1,22 @@
+# Python
 .venv/
+__pycache__/
+*.pyc
+.env
+
+# Builds & renders
 build/
 out/
 hf/
-models/
 runs/
 *.log
+
+# Models & assets (large / sensitive)
+models/
+*.glb
+*.gltf
+*.bin
+
+# OS
+.DS_Store
+Thumbs.db
