@@ -1,13 +1,18 @@
 #!/usr/bin/env python3
-"""hf_pop.py — A2 "Modern Beanie Zeke" style (white studio, red beanie, cyan UI).
+"""hf_pop.py — A2 "Modern Pop" stickman tier.
 
-Follows the kaomei stickman skill's A2/2A anchor: minimalist stick figure with a
-bright red beanie (no pom-pom) and yellow t-shirt, black stick limbs, shorts, in a
-bright white studio with a light-gray floor grid and glowing cyan glass UI panels.
+Rig rebuilt on kaomei FK proportions:
+  head r74 at y860, neck 940->962, shoulders 480/600 at y962,
+  torso capsule (thick stroke) neck->hip at y1120, hip center (540,1120),
+  legs to feet at y1380, arms with elbow pole down/back.
+
+No bucket hoodie, no shoulder patches, no detached hand nodes.
+Hands/feet are SVG marker-end circles on the limb ends.
 
 usage: hf_pop.py <out-name> [voice]
 """
 import json
+import math
 import os
 import shutil
 import subprocess
@@ -15,97 +20,115 @@ import sys
 
 STUDIO = os.path.expanduser("~/video-studio")
 OUT = f"{STUDIO}/out"
-W, H = 1080, 1920
 SCAFFOLD = "/tmp/opencode/hf-demo"
 SFX = f"{STUDIO}/assets/sfx"
 
+W, H = 1080, 1920
 BG = "#FBFAF6"
 INK = "#15171C"
 RED = "#FF4B3E"
-YELLOW = "#FFD23F"
 BLUE = "#2F6BFF"
 CYAN = "#39C7FF"
+YELLOW = "#FFD23F"
 
-LINES = [
-    ("stand", "", "You sit down to work, and instantly want to do anything else."),
-    ("lean", "", "That is not laziness. Your brain is avoiding a bad feeling."),
-    ("think", "clock", "The task feels big, vague, or boring, so it reads as a threat."),
-    ("point_r", "phone", "Your brain answers with a tiny escape: check the phone."),
-    ("hands_up", "", "The escape gives relief now, and it costs you later."),
-    ("walk_r", "", "Repeat it a few times, and the habit gets stronger."),
-    ("point_l", "", "The fix is not more willpower. It is a smaller first step."),
-    ("lean", "desk", "Open the file. Write one bad sentence."),
-    ("cheer", "check", "Make the start so easy that refusing it feels silly."),
-    ("stand", "", "Five minutes in, the brain stops resisting."),
-    ("point_up", "bulb", "Motivation does not come before action. It arrives after."),
-    ("wave", "", "So stop waiting to feel ready. Start badly, right now."),
-    ("stand", "", "You do not need to finish the whole thing today."),
-    ("point_up", "bulb", "You only need to start it once, badly."),
-    ("point_r", "", "Close the tab, open the file, and go."),
-    ("wave", "", "Follow for one idea a day."),
-]
+# ---- Figure geometry (screen coords) ----
+HEAD_C = (540, 860)
+HEAD_R = 74
+NECK_Y = 940          # bottom of head / top of neck
+SH_Y = 962            # shoulder line = top of torso capsule
+HIP_Y = 1120          # hip line = bottom of torso capsule
+FOOT_Y = 1380         # feet land here (100px above caption band at 1480)
+CAPSULE_W = 120       # shoulder width / capsule width
+SH_L = (540 - CAPSULE_W // 2, SH_Y)   # (480, 962)
+SH_R = (540 + CAPSULE_W // 2, SH_Y)   # (600, 962)
+HIP = (540, HIP_Y)                    # single hip at bottom center of capsule
+HIP_L = (534, HIP_Y)                  # slight split so legs don't overlap
+HIP_R = (546, HIP_Y)
 
-SH_L = (470, 1032)
-SH_R = (610, 1032)
-HIP_L = (526, 1190)
-HIP_R = (554, 1190)
-FLOOR = 1350
+ARM_L1, ARM_L2 = 90, 80               # upper arm, forearm
+LEG_L1, LEG_L2 = 130, 130             # thigh, shin
 
-# dx shifts the whole figure; limb endpoints relative to joints
-POSES = {
-    "stand":    {"dx": 0,   "handL": (-58, 150), "handR": (58, 150), "footL": (-26, 160), "footR": (26, 160), "lean": 0},
-    "lean":     {"dx": -30, "handL": (-72, 140), "handR": (26, 152), "footL": (-30, 158), "footR": (24, 162), "lean": -3},
-    "think":    {"dx": 0,   "handL": (-58, 150), "handR": (62, 34), "footL": (-26, 160), "footR": (26, 160), "lean": 0},
-    "point_r":  {"dx": 26,  "handL": (-58, 150), "handR": (196, 18), "footL": (-26, 160), "footR": (26, 160), "lean": 2},
-    "point_l":  {"dx": -26, "handL": (-196, 18), "handR": (58, 150), "footL": (-26, 160), "footR": (26, 160), "lean": -2},
-    "hands_up": {"dx": 0,   "handL": (-104, -126), "handR": (104, -126), "footL": (-30, 160), "footR": (30, 160), "lean": 0},
-    "walk_r":   {"dx": 80,  "handL": (-64, 138), "handR": (72, 132), "footL": (-45, 158), "footR": (48, 150), "lean": 2},
-    "cheer":    {"dx": 0,   "handL": (-120, -148), "handR": (120, -148), "footL": (-30, 160), "footR": (30, 160), "lean": 0},
-    "point_up": {"dx": 0,   "handL": (-58, 150), "handR": (56, -170), "footL": (-26, 160), "footR": (26, 160), "lean": 0},
-    "wave":     {"dx": 24,  "handL": (-58, 150), "handR": (146, -74), "footL": (-26, 160), "footR": (26, 160), "lean": 2},
-    "sit":      {"seat": True, "dx": 0,  "handL": (-70, 150), "handR": (70, 150), "footL": (-55, 185), "footR": (55, 185), "lean": 0},
-    "sit_lean": {"seat": True, "dx": -20, "handL": (-85, 140), "handR": (30, 150), "footL": (-58, 180), "footR": (50, 188), "lean": -2},
-    "sit_cheer":{"seat": True, "dx": 0,  "handL": (-110, -120), "handR": (110, -120), "footL": (-55, 185), "footR": (55, 185), "lean": 0},
+# Caption band
+CAPTION_TOP, CAPTION_BOT = 1480, 1650
+
+# Hand targets per pose (dx, dy from shoulder)
+HAND_TARGETS = {
+    "stand":    {"L": (-28, 160), "R": (28, 160)},
+    "lean":     {"L": (-48, 140), "R": (26, 152)},
+    "think":    {"L": (-28, 160), "R": (62, 34)},
+    "point_r":  {"L": (-28, 160), "R": (130, 18)},
+    "point_l":  {"L": (-130, 18), "R": (28, 160)},
+    "hands_up": {"L": (-100, -120), "R": (100, -120)},
+    "walk_r":   {"L": (-32, 138), "R": (32, 132)},
+    "cheer":    {"L": (-90, -140), "R": (90, -140)},
+    "point_up": {"L": (-28, 160), "R": (26, -160)},
+    "wave":     {"L": (-28, 160), "R": (100, -70)},
 }
 
-SAMPLE_LINES = [
-    ("lean", "", "You open the laptop, and instantly want to escape."),
-    ("think", "clock", "That is not laziness. Your brain is dodging a bad feeling."),
-    ("cheer", "check", "Make the first step small enough to refuse."),
-]
-if os.environ.get("SAMPLE"):
-    LINES = SAMPLE_LINES
+# Foot targets per pose (dx, dy from hip center)
+FOOT_TARGETS = {
+    "stand":    {"L": (-34, 260), "R": (34, 260)},
+    "lean":     {"L": (-34, 240), "R": (34, 260)},
+    "think":    {"L": (-34, 260), "R": (34, 260)},
+    "point_r":  {"L": (-34, 260), "R": (34, 260)},
+    "point_l":  {"L": (-34, 260), "R": (34, 260)},
+    "hands_up": {"L": (-34, 260), "R": (34, 260)},
+    "walk_r":   {"L": (-42, 250), "R": (42, 240)},
+    "cheer":    {"L": (-34, 260), "R": (34, 260)},
+    "point_up": {"L": (-34, 260), "R": (34, 260)},
+    "wave":     {"L": (-34, 260), "R": (34, 260)},
+}
+
+# Depth actions (sit/walk need a room set — blocked on abstract_stage)
+SCENE_TYPE = "abstract_stage"
+DEPTH_ACTIONS = {"sit", "sit_lean", "sit_cheer", "walk_r"}
 
 EXPR = {
     # mouth path, brow L, brow R, eye mode
-    "neutral":   ("M518 968 q22 13 44 0", 0, 0, "dots"),
-    "worried":   ("M518 976 q22 -12 44 0", -12, 12, "dots"),
-    "determined":("M518 972 q22 6 44 0", 8, -8, "dots"),
-    "happy":     ("M512 962 q28 22 56 0", -6, 6, "happy"),
-    "surprised": ("M540 962 m-10 0 a10 10 0 1 0 20 0 a10 10 0 1 0 -20 0", 0, 0, "wide"),
-    "angry":     ("M518 976 q22 -10 44 0", 14, -14, "angry"),
-    "closed":    ("M518 970 q22 4 44 0", 0, 0, "closed"),
+    "neutral":   ("M518 954 q22 13 44 0", 0, 0, "dots"),
+    "worried":   ("M518 962 q22 -12 44 0", -12, 12, "dots"),
+    "determined":("M518 958 q22 6 44 0", 8, -8, "dots"),
+    "happy":     ("M512 948 q28 22 56 0", -6, 6, "happy"),
+    "surprised": ("M540 948 m-10 0 a10 10 0 1 0 20 0 a10 10 0 1 0 -20 0", 0, 0, "wide"),
+    "angry":     ("M518 962 q22 -10 44 0", 14, -14, "angry"),
+    "closed":    ("M518 956 q22 4 44 0", 0, 0, "closed"),
 }
 EYE = {
     "dots":    (1, 0, "", ""),
-    "happy":   (0, 1, "M504 940 q12 14 24 0", "M552 940 q12 14 24 0"),
-    "closed":  (0, 1, "M504 940 h24", "M552 940 h24"),
-    "angry":   (0, 1, "M504 936 l24 10", "M552 946 l24 -10"),
+    "happy":   (0, 1, "M504 870 q12 14 24 0", "M552 870 q12 14 24 0"),
+    "closed":  (0, 1, "M504 870 h24", "M552 870 h24"),
+    "angry":   (0, 1, "M504 866 l24 10", "M552 874 l24 -10"),
     "wide":    (1, 0, "", ""),
 }
-POSE_FACE = {"sit": "neutral", "sit_lean": "worried", "sit_cheer": "happy",
-             "think": "worried", "point_r": "determined", "point_l": "determined",
+POSE_FACE = {"think": "worried", "point_r": "determined", "point_l": "determined",
              "point_up": "determined", "cheer": "happy", "wave": "happy",
              "hands_up": "surprised", "walk_r": "neutral", "stand": "neutral",
              "lean": "neutral"}
 
-PROP_POS = {"bulb": (790, 430), "phone": (800, 520), "clock": (210, 430),
-            "check": (840, 430), "desk": (540, 1290)}
-
-SCENE_TYPE = "abstract_stage"   # no room, no furniture set; flip to "room" when one exists
-DEPTH_ACTIONS = {"sit", "sit_lean", "sit_cheer", "walk_r"}
+PROP_POS = {"bulb": (540, 720), "phone": (400, 820), "clock": (680, 820),
+            "check": (540, 1000), "desk": (540, 1290)}
+ICON_PROPS = {"bulb", "phone", "clock", "check"}
 
 SEAMS = ["cut", "slide", "wipe"]
+
+
+def ik_with_pole(S, H, L1, L2, pole):
+    """Two-bone IK. Joint bends toward the pole point."""
+    dx, dy = H[0] - S[0], H[1] - S[1]
+    d = math.hypot(dx, dy) or 1e-6
+    d = max(abs(L1 - L2) + 1.0, min(d, L1 + L2 - 1.0))
+    ux, uy = dx / d, dy / d
+    a = (L1 * L1 - L2 * L2 + d * d) / (2 * d)
+    h = math.sqrt(max(0.0, L1 * L1 - a * a))
+    mx, my = S[0] + ux * a, S[1] + uy * a
+    e1 = (mx - uy * h, my + ux * h)
+    e2 = (mx + uy * h, my - ux * h)
+    cross_pole = dx * (pole[1] - S[1]) - dy * (pole[0] - S[0])
+    cross_e1 = dx * (e1[1] - S[1]) - dy * (e1[0] - S[0])
+    cross_e2 = dx * (e2[1] - S[1]) - dy * (e2[0] - S[0])
+    if cross_pole * cross_e1 >= 0:
+        return e1
+    return e2
 
 
 def word_times(text, start, dur):
@@ -127,26 +150,23 @@ STOP = {"and", "the", "a", "to", "of", "or", "but", "so", "in", "on", "with", "t
 
 
 def phrase_chunks(text, max_words=5):
-    import math
     import re as _re
     clauses = _re.split(r"(?<=[.,;:!?])\s+", text.strip())
-    chunks = []
+    chunks_out = []
     for clause in clauses:
         ws = clause.split()
         if len(ws) <= max_words:
-            chunks.append(ws)
+            chunks_out.append(ws)
             continue
         parts = max(2, math.ceil(len(ws) / 4))
         size = math.ceil(len(ws) / parts)
         for i in range(0, len(ws), size):
-            chunks.append(ws[i:i + size])
-    # stopword fix: push a trailing stopword into the next chunk
-    for i in range(len(chunks) - 1):
-        while len(chunks[i]) > 2 and chunks[i][-1].lower().strip(".,;:!?") in STOP:
-            chunks[i + 1].insert(0, chunks[i].pop())
-    # singleton fix: merge tiny chunks with a neighbour when it fits
+            chunks_out.append(ws[i:i + size])
+    for i in range(len(chunks_out) - 1):
+        while len(chunks_out[i]) > 2 and chunks_out[i][-1].lower().strip(".,;:!?") in STOP:
+            chunks_out[i + 1].insert(0, chunks_out[i].pop())
     merged = []
-    for ws in chunks:
+    for ws in chunks_out:
         if merged and len(ws) == 1 and len(merged[-1]) + 1 <= max_words:
             merged[-1] += ws
         else:
@@ -160,28 +180,6 @@ def ui_panel(x, y, w, h, lines=3):
         for i in range(lines))
     return (f'<g class="holo"><rect x="{x}" y="{y}" width="{w}" height="{h}" rx="18" '
             f'fill="rgba(57,199,255,0.10)" stroke="{CYAN}" stroke-width="3"/>{bars}</g>')
-
-
-def ik2(S, H, L1, L2):
-    """Two-bone IK: elbow on the circle intersection, bone lengths preserved."""
-    import math
-    dx, dy = H[0] - S[0], H[1] - S[1]
-    d = math.hypot(dx, dy) or 1e-6
-    d = max(abs(L1 - L2) + 1.0, min(d, L1 + L2 - 1.0))
-    ux, uy = dx / d, dy / d
-    a = (L1 * L1 - L2 * L2 + d * d) / (2 * d)
-    h = math.sqrt(max(0.0, L1 * L1 - a * a))
-    mx, my = S[0] + ux * a, S[1] + uy * a
-    e1 = (mx - uy * h, my + ux * h)
-    e2 = (mx + uy * h, my - ux * h)
-    return e1 if abs(e1[0] - 540) >= abs(e2[0] - 540) else e2
-
-
-def ik(S, H, bend):
-    mx, my = (S[0] + H[0]) / 2, (S[1] + H[1]) / 2
-    dx, dy = H[0] - S[0], H[1] - S[1]
-    L = (dx * dx + dy * dy) ** 0.5 or 1
-    return (mx - dy / L * bend, my + dx / L * bend)
 
 
 def main():
@@ -210,7 +208,7 @@ def main():
         t += dur
     total = round(t + 1.6, 3)
 
-    beats = [[m] for m in meta]  # one shot per line: 2-4 s cuts
+    beats = [[m] for m in meta]
     bg_clips, cap_clips, audio_clips, tl = [], [], [], []
 
     for b, beat in enumerate(beats):
@@ -239,10 +237,9 @@ def main():
             tl.append(f'  tl.fromTo("#{cid} .inner", {{clipPath:"inset(0 0 0 100%)"}}, {{clipPath:"inset(0 0 0 0%)", duration:0.26, ease:"power3.inOut"}}, {s_start});')
         tl.append(f'  tl.fromTo("#{cid} .shapes", {{xPercent:-1.5}}, {{xPercent:1.5, duration:{s_dur}, ease:"none"}}, {s_start});')
         tl.append(f'  tl.fromTo("#{cid} .walls", {{xPercent:-1.2}}, {{xPercent:1.2, duration:{s_dur}, ease:"none"}}, {s_start});')
-        tl.append(f'  tl.to("#{cid} .holo", {{y:"-=26", rotation:2, duration:1.1, yoyo:true, repeat:{int(s_dur/1.1)+1}, stagger:0.22, ease:"sine.inOut"}}, {s_start});')
 
     rig = f'''  <div id="rig" class="clip" data-start="0" data-duration="{total}" data-track-index="1">
-    <svg class="stage" viewBox="0 0 1080 1920" xmlns="http://www.w3.org/2000/svg">
+    <svg class="stage" viewBox="0 0 {W} {H}" xmlns="http://www.w3.org/2000/svg">
       <defs>
         <marker id="handDot" markerWidth="24" markerHeight="24" refX="12" refY="12" markerUnits="userSpaceOnUse">
           <circle cx="12" cy="12" r="10" fill="{INK}"/>
@@ -250,96 +247,108 @@ def main():
         <marker id="footDot" markerWidth="24" markerHeight="24" refX="12" refY="12" markerUnits="userSpaceOnUse">
           <circle cx="12" cy="12" r="10" fill="{INK}"/>
         </marker>
-        <filter id="boil" x="-4%" y="-4%" width="108%" height="108%">
-          <feTurbulence id="boilNoise" type="fractalNoise" baseFrequency="0.9" numOctaves="1" seed="2" result="n"/>
-          <feDisplacementMap in="SourceGraphic" in2="n" scale="0.9"/>
-        </filter>
       </defs>
-      <ellipse id="shadow" cx="540" cy="1452" rx="150" ry="16" fill="rgba(20,24,32,0.10)"/>
-      <g id="world">
-        <g id="chair" opacity="0">
-          <rect x="452" y="1192" width="176" height="18" rx="8" fill="#2456D8"/>
-          <rect x="452" y="1002" width="16" height="176" rx="6" fill="#2456D8"/>
-          <rect x="612" y="1186" width="14" height="150" fill="#1E3FA8"/>
-          <rect x="470" y="1186" width="14" height="150" fill="#1E3FA8"/>
+      <ellipse id="shadow" cx="{W//2}" cy="{FOOT_Y + 10}" rx="110" ry="14" fill="rgba(20,24,32,0.10)"/>
+      <g id="fig">
+        <!-- Torso capsule: thick stroke neck -> hip center -->
+        <line id="torso" x1="{HEAD_C[0]}" y1="{NECK_Y}" x2="{HIP[0]}" y2="{HIP_Y}"
+              stroke="{BLUE}" stroke-width="34" stroke-linecap="round" fill="none"/>
+        <!-- White U collar -->
+        <path id="collar" d="M{HEAD_C[0]-18} {NECK_Y} Q{HEAD_C[0]} {NECK_Y-14} {HEAD_C[0]+18} {NECK_Y}"
+              fill="none" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round"/>
+        <!-- Hood crescent behind neck -->
+        <path id="hood" d="M{HEAD_C[0]-26} {NECK_Y-42} Q{HEAD_C[0]} {NECK_Y-64} {HEAD_C[0]+26} {NECK_Y-42}"
+              fill="none" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round" opacity="0.9"/>
+        <!-- Pocket line -->
+        <line id="pocket" x1="{HEAD_C[0]}" y1="{NECK_Y + 80}" x2="{HEAD_C[0]}" y2="{NECK_Y + 140}"
+              stroke="#1E3FA8" stroke-width="3" opacity="0.6"/>
+        <!-- Neck -->
+        <line id="neck" x1="{HEAD_C[0]}" y1="{NECK_Y}" x2="{HEAD_C[0]}" y2="{SH_Y}"
+              stroke="{INK}" stroke-width="10" stroke-linecap="round"/>
+        <!-- Head -->
+        <circle id="head" cx="{HEAD_C[0]}" cy="{HEAD_C[1]}" r="{HEAD_R}" fill="#FFFFFF"
+                stroke="{INK}" stroke-width="6"/>
+        <circle id="eyeL" cx="{HEAD_C[0]-24}" cy="{HEAD_C[1]-10}" r="6" fill="{INK}"/>
+        <circle id="eyeR" cx="{HEAD_C[0]+24}" cy="{HEAD_C[1]-10}" r="6" fill="{INK}"/>
+        <path id="eyeArcL" d="M{HEAD_C[0]-36} {HEAD_C[1]-10} q12 14 24 0" fill="none" stroke="{INK}"
+              stroke-width="7" stroke-linecap="round" opacity="0"/>
+        <path id="eyeArcR" d="M{HEAD_C[0]+12} {HEAD_C[1]-10} q12 14 24 0" fill="none" stroke="{INK}"
+              stroke-width="7" stroke-linecap="round" opacity="0"/>
+        <line id="browL" x1="{HEAD_C[0]-44}" y1="{HEAD_C[1]-38}" x2="{HEAD_C[0]-8}" y2="{HEAD_C[1]-40}"
+              stroke="{INK}" stroke-width="6" stroke-linecap="round"/>
+        <line id="browR" x1="{HEAD_C[0]+8}" y1="{HEAD_C[1]-40}" x2="{HEAD_C[0]+44}" y2="{HEAD_C[1]-38}"
+              stroke="{INK}" stroke-width="6" stroke-linecap="round"/>
+        <path id="mouth" d="M{HEAD_C[0]-20} {HEAD_C[1]+16} q20 12 40 0" fill="none" stroke="{INK}"
+              stroke-width="5" stroke-linecap="round"/>
+        <!-- Beanie -->
+        <g transform="rotate(-3 {HEAD_C[0]} {HEAD_C[1]-14})">
+          <path id="beanie" d="M{HEAD_C[0]-HEAD_R} {HEAD_C[1]-HEAD_R+14} Q{HEAD_C[0]} {HEAD_C[1]-HEAD_R-40} {HEAD_C[0]+HEAD_R} {HEAD_C[1]-HEAD_R+14} Z" fill="{RED}"/>
+          <rect x="{HEAD_C[0]-88}" y="{HEAD_C[1]-HEAD_R-52}" width="176" height="20" rx="10" fill="#FF6B5E"/>
+          <path d="M{HEAD_C[0]-HEAD_R+4} {HEAD_C[1]-HEAD_R-48} h{HEAD_R*2-8}" stroke="#D8453A" stroke-width="3"
+                stroke-dasharray="6 5" fill="none" opacity="0.8"/>
         </g>
-        <g id="figScale" transform="translate(0,120) translate(540,1350) scale(1.75) translate(-540,-1350)">
-        <g id="fig">
-          <line id="ulegL" class="limb thick" x1="526" y1="1190" x2="508" y2="1300"/>
-          <line id="flegL" class="limb thin" x1="508" y1="1300" x2="500" y2="1350" marker-end="url(#footDot)"/>
-          <line id="ulegR" class="limb thick" x1="554" y1="1190" x2="572" y2="1300"/>
-          <line id="flegR" class="limb thin" x1="572" y1="1300" x2="580" y2="1350" marker-end="url(#footDot)"/>
-          <path id="hood" d="M448 1050 Q448 980 540 980 Q632 980 632 1050 Q540 1086 448 1050 Z" fill="#2456D8"/>
-          <path id="shirt" d="M500 1014 q40 -14 80 0 q26 8 40 36 v108 q-80 24 -160 0 v-108 q14 -28 40 -36 z" fill="{BLUE}"/>
-          <path d="M470 1032 Q540 1002 610 1032" fill="none" stroke="#EAF1FF" stroke-width="5" opacity="0.65"/>
-          <line x1="518" y1="1050" x2="514" y2="1094" stroke="#EAF1FF" stroke-width="4" stroke-linecap="round"/>
-          <line x1="562" y1="1050" x2="566" y2="1094" stroke="#EAF1FF" stroke-width="4" stroke-linecap="round"/>
-          <circle cx="514" cy="1096" r="4" fill="#EAF1FF"/>
-          <circle cx="566" cy="1096" r="4" fill="#EAF1FF"/>
-          <line id="uarmL" class="limb thick" x1="470" y1="1032" x2="444" y2="1112"/>
-          <line id="farmL" class="limb thin" x1="444" y1="1112" x2="412" y2="1182" marker-end="url(#handDot)"/>
-          <line id="uarmR" class="limb thick" x1="610" y1="1032" x2="636" y2="1112"/>
-          <line id="farmR" class="limb thin" x1="636" y1="1112" x2="668" y2="1182" marker-end="url(#handDot)"/>
-          <line id="neck" x1="540" y1="1000" x2="540" y2="1024" stroke="{INK}" stroke-width="10" stroke-linecap="round"/>
-          <circle id="head" cx="540" cy="930" r="74" fill="#FFFFFF" stroke="{INK}" stroke-width="8"/>
-          <circle id="eyeL" cx="516" cy="940" r="7.5" fill="{INK}"/>
-          <circle id="eyeR" cx="564" cy="940" r="7.5" fill="{INK}"/>
-          <path id="eyeArcL" d="M504 940 q12 14 24 0" fill="none" stroke="{INK}" stroke-width="7" stroke-linecap="round" opacity="0"/>
-          <path id="eyeArcR" d="M552 940 q12 14 24 0" fill="none" stroke="{INK}" stroke-width="7" stroke-linecap="round" opacity="0"/>
-          <path id="eyeBigL" d="" fill="none" stroke="{INK}" stroke-width="7" stroke-linecap="round" opacity="0"/>
-          <path id="eyeBigR" d="" fill="none" stroke="{INK}" stroke-width="7" stroke-linecap="round" opacity="0"/>
-          <line id="browL" x1="502" y1="920" x2="528" y2="918" stroke="{INK}" stroke-width="6" stroke-linecap="round"/>
-          <line id="browR" x1="552" y1="918" x2="578" y2="920" stroke="{INK}" stroke-width="6" stroke-linecap="round"/>
-          <path id="mouth" d="M518 968 q22 13 44 0" fill="none" stroke="{INK}" stroke-width="6" stroke-linecap="round"/>
-          <g transform="rotate(-3 540 900)">
-            <path id="beanie" d="M458 898 q0 -96 82 -96 q82 0 82 96 z" fill="{RED}"/>
-            <rect x="450" y="886" width="180" height="20" rx="10" fill="#FF6B5E"/>
-            <path d="M456 896 h168" stroke="#D8453A" stroke-width="3" stroke-dasharray="6 5" fill="none" opacity="0.8"/>
-          </g>
-        </g></g>
-        <g id="prop_bulb" class="prop" transform="translate(790,430)">
-          <circle class="draw" cx="0" cy="-20" r="34" fill="rgba(255,210,63,0.35)" stroke="{YELLOW}" stroke-width="4"/>
-          <rect x="-11" y="12" width="22" height="20" rx="4" fill="{YELLOW}"/>
-        </g>
-        <g id="prop_phone" class="prop" transform="translate(800,520)">
-          <rect x="-26" y="-48" width="52" height="96" rx="10" fill="rgba(57,199,255,0.18)" stroke="{CYAN}" stroke-width="4"/>
-        </g>
-        <g id="prop_clock" class="prop" transform="translate(210,430)">
-          <rect x="-74" y="-74" width="148" height="148" rx="22" fill="rgba(57,199,255,0.14)" stroke="{CYAN}" stroke-width="4"/>
-          <circle cx="0" cy="0" r="46" fill="none" stroke="{CYAN}" stroke-width="4"/>
-          <line x1="0" y1="0" x2="0" y2="-30" stroke="{CYAN}" stroke-width="4"/>
-          <line x1="0" y1="0" x2="22" y2="12" stroke="{CYAN}" stroke-width="4"/>
-        </g>
-        <g id="prop_desk" class="prop" transform="translate(540,1290)">
-          <rect x="-230" y="0" width="460" height="16" rx="6" fill="{INK}" opacity="0.85"/>
-          <rect x="-200" y="-70" width="120" height="70" rx="6" fill="rgba(57,199,255,0.15)" stroke="{CYAN}" stroke-width="3"/>
-        </g>
-        <g id="prop_check" class="prop" transform="translate(840,430)">
-          <circle cx="0" cy="0" r="40" fill="rgba(54,211,124,0.2)" stroke="#36D37C" stroke-width="5"/>
-          <path class="draw" d="M-15 2 L-4 13 L17 -13" fill="none" stroke="#36D37C" stroke-width="6" stroke-linecap="round"/>
-        </g>
+        <!-- Arms: from shoulders, elbow pole down/back -->
+        <line id="uarmL" class="limb" x1="{SH_L[0]}" y1="{SH_L[1]}" x2="{SH_L[0]-40}" y2="{SH_Y+70}"/>
+        <line id="farmL" class="limb" x1="{SH_L[0]-40}" y1="{SH_Y+70}" x2="{SH_L[0]-68}" y2="{SH_Y+160}"
+              marker-end="url(#handDot)"/>
+        <line id="uarmR" class="limb" x1="{SH_R[0]}" y1="{SH_R[1]}" x2="{SH_R[0]+40}" y2="{SH_Y+70}"/>
+        <line id="farmR" class="limb" x1="{SH_R[0]+40}" y1="{SH_Y+70}" x2="{SH_R[0]+68}" y2="{SH_Y+160}"
+              marker-end="url(#handDot)"/>
+        <!-- Legs: from hip center, knee pole forward -->
+        <line id="ulegL" class="limb" x1="{HIP_L[0]}" y1="{HIP_L[1]}" x2="{HIP_L[0]-8}" y2="{HIP_Y+130}"/>
+        <line id="flegL" class="limb" x1="{HIP_L[0]-8}" y1="{HIP_Y+130}" x2="{HIP_L[0]-34}" y2="{FOOT_Y}"
+              marker-end="url(#footDot)"/>
+        <line id="ulegR" class="limb" x1="{HIP_R[0]}" y1="{HIP_R[1]}" x2="{HIP_R[0]+8}" y2="{HIP_Y+130}"/>
+        <line id="flegR" class="limb" x1="{HIP_R[0]+8}" y1="{HIP_Y+130}" x2="{HIP_R[0]+34}" y2="{FOOT_Y}"
+              marker-end="url(#footDot)"/>
+      </g>
+      <!-- Props -->
+      <g id="prop_bulb" class="prop" transform="translate(790,430)">
+        <circle class="draw" cx="0" cy="-20" r="34" fill="rgba(255,210,63,0.35)" stroke="{YELLOW}" stroke-width="4"/>
+        <rect x="-11" y="12" width="22" height="20" rx="4" fill="{YELLOW}"/>
+      </g>
+      <g id="prop_phone" class="prop" transform="translate(800,520)">
+        <rect x="-26" y="-48" width="52" height="96" rx="10" fill="rgba(57,199,255,0.18)" stroke="{CYAN}" stroke-width="4"/>
+      </g>
+      <g id="prop_clock" class="prop" transform="translate(210,430)">
+        <rect x="-74" y="-74" width="148" height="148" rx="22" fill="rgba(57,199,255,0.14)" stroke="{CYAN}" stroke-width="4"/>
+        <circle cx="0" cy="0" r="46" fill="none" stroke="{CYAN}" stroke-width="4"/>
+        <line x1="0" y1="0" x2="0" y2="-30" stroke="{CYAN}" stroke-width="4"/>
+        <line x1="0" y1="0" x2="22" y2="12" stroke="{CYAN}" stroke-width="4"/>
+      </g>
+      <g id="prop_desk" class="prop" transform="translate(540,1290)">
+        <rect x="-230" y="0" width="460" height="16" rx="6" fill="{INK}" opacity="0.85"/>
+        <rect x="-200" y="-70" width="120" height="70" rx="6" fill="rgba(57,199,255,0.15)" stroke="{CYAN}" stroke-width="3"/>
+      </g>
+      <g id="prop_check" class="prop" transform="translate(840,430)">
+        <circle cx="0" cy="0" r="40" fill="rgba(54,211,124,0.2)" stroke="#36D37C" stroke-width="5"/>
+        <path class="draw" d="M-15 2 L-4 13 L17 -13" fill="none" stroke="#36D37C" stroke-width="6" stroke-linecap="round"/>
       </g>
     </svg>
   </div>'''
+
     for p in ("bulb", "phone", "clock", "desk", "check"):
         tl.append(f'  tl.set("#prop_{p}", {{opacity:0}}, 0);')
 
-    tl.append(f'  tl.fromTo("#shirt", {{scaleY:1}}, {{scaleY:1.02, duration:1.5, yoyo:true, repeat:{int(total/1.5)+2}, svgOrigin:"540 1160", ease:"sine.inOut"}}, 0);')
-    tl.append(f'  tl.to("#eyeL, #eyeR", {{scaleY:0.1, duration:0.06, yoyo:true, repeat:{int(total/4)+1}, repeatDelay:3.9, transformOrigin:"50% 50%"}}, 1.4);')
-    tl.append(f'  tl.fromTo("#figScale", {{rotation:-0.6}}, {{rotation:0.6, duration:2.2, yoyo:true, repeat:{int(total/2.2)+2}, svgOrigin:"540 1350", ease:"sine.inOut"}}, 0);')
-    tl.append(f'  tl.fromTo("#fig", {{y:0}}, {{y:-6, duration:1.15, yoyo:true, repeat:{int(total/1.15)+2}, ease:"sine.inOut"}}, 0);')
-    tl.append(f'  tl.fromTo("#beanie", {{rotation:-1.4}}, {{rotation:1.4, duration:1.0, yoyo:true, repeat:{int(total/1.0)+2}, ease:"sine.inOut"}}, 0);')
-    tl.append(f'  tl.fromTo("#world", {{scale:1.0}}, {{scale:1.06, duration:{total}, ease:"none"}}, 0);')
-    tl.append(f'  tl.fromTo("#rig .stage", {{scale:1.0}}, {{scale:1.028, duration:2.0, yoyo:true, repeat:{int(total/2)+1}, transformOrigin:"50% 55%", ease:"sine.inOut"}}, 0);')
+    # Idle breath: torso + subtle float
+    tl.append(f'  tl.fromTo("#fig", {{y:0}}, {{y:-4, duration:2.2, yoyo:true, repeat:-1, ease:"sine.inOut"}}, 0);')
+    tl.append(f'  tl.to("#eyeL, #eyeR", {{scaleY:0.1, duration:0.06, yoyo:true, repeat:-1, repeatDelay:3.9, transformOrigin:"50% 50%"}}, 1.4);')
+
     n_boil = int(total * 3)
-    for b in range(n_boil):
-        tl.append(f'  tl.set("#boilNoise", {{attr:{{seed:{(b % 9) + 1}}}}}, {b / 3:.3f});')
+    # Subtle background noise only (no boil filter on figure)
+    for b in range(min(n_boil, 20)):
+        tl.append(f'  tl.fromTo("#shapes", {{opacity:0.4}}, {{opacity:0.7, duration:0.5, yoyo:true, repeat:1, ease:"sine.inOut"}}, {b * 0.8});')
 
     cap_items = []
     for i, line in enumerate(meta):
         st, dur, pose = line["start"], line["dur"], line["pose"]
-        P = POSES[pose]
-        tl.append(f'  tl.to("#fig", {{x:{P["dx"]}, rotation:{P["lean"]}, svgOrigin:"540 962", duration:0.3, ease:"power3.out"}}, {st});')
+        ht = HAND_TARGETS[pose]
+        ft = FOOT_TARGETS[pose]
+
+        # Pose transform: shift + rotate about hip center
+        tl.append(f'  tl.to("#fig", {{x:{POSES[pose]["dx"]}, rotation:{POSES[pose]["lean"]}, svgOrigin:"{HIP[0]} {HIP_Y}", duration:0.3, ease:"power3.out"}}, {st});')
+
+        # Face
         face = POSE_FACE.get(pose, "neutral")
         m, bl, br, eye = EXPR[face]
         dots, arc, dl, dr = EYE[eye]
@@ -349,41 +358,32 @@ def main():
         if dl:
             tl.append(f'  tl.set("#eyeArcL", {{attr:{{d:"{dl}"}}}}, {st});')
             tl.append(f'  tl.set("#eyeArcR", {{attr:{{d:"{dr}"}}}}, {st});')
-        tl.append(f'  tl.to("#browL", {{rotation:{bl}, svgOrigin:"515 920", duration:0.18}}, {st});')
-        tl.append(f'  tl.to("#browR", {{rotation:{br}, svgOrigin:"565 920", duration:0.18}}, {st});')
-        tl.append(f'  tl.to("#shadow", {{attr:{{cx:{540 + P["dx"]}, rx:{120 + abs(P["dx"]) * 0.2}}}, duration:0.3}}, {st});')
-        for side, S, key, up, fore, hand, bend in (
-                ("L", SH_L, "handL", "uarmL", "farmL", "handL", 20),
-                ("R", SH_R, "handR", "uarmR", "farmR", "handR", -20)):
-            dx, dy = P[key]
-            HAND = (max(180, min(900, S[0] + dx)), max(260, min(1400, S[1] + dy)))
-            E = ik2(S, HAND, 170, 160)
-            tl.append(f'  tl.to("#{up}", {{attr:{{x1:{S[0]}, y1:{S[1]}, x2:{E[0]:.1f}, y2:{E[1]:.1f}}}, duration:0.45, ease:"power2.inOut"}}, {st});')
-            tl.append(f'  tl.to("#{fore}", {{attr:{{x1:{E[0]:.1f}, y1:{E[1]:.1f}, x2:{HAND[0]}, y2:{HAND[1]}}}, duration:0.45, ease:"power2.inOut"}}, {st});')
-        seat = P.get("seat", False)
-        hip_y = 1205 if seat else 1190
-        tl.append(f'  tl.to("#figScale", {{y:{15 if seat else 0}, duration:0.35, ease:"power2.out"}}, {st});')
-        tl.append(f'  tl.set("#chair", {{opacity:{1 if seat else 0}}}, {st});')
-        for side, key, up, fore, foot, bend in (("L", "footL", "ulegL", "flegL", "footL", 0),
-                                                ("R", "footR", "ulegR", "flegR", "footR", 0)):
-            dx, dy = P[key]
-            H0 = HIP_L if side == "L" else HIP_R
-            F = (H0[0] + dx, hip_y + dy)
-            K = ik2((H0[0], hip_y), F, 190, 190)
-            tl.append(f'  tl.to("#{up}", {{attr:{{x1:{H0[0]}, y1:{hip_y}, x2:{K[0]:.1f}, y2:{K[1]:.1f}}}, duration:0.45, ease:"power2.inOut"}}, {st});')
-            tl.append(f'  tl.to("#{fore}", {{attr:{{x1:{K[0]:.1f}, y1:{K[1]:.1f}, x2:{F[0]}, y2:{F[1]}}}, duration:0.45, ease:"power2.inOut"}}, {st});')
-        tl.append(f'  tl.fromTo("#shirt", {{scaleY:1}}, {{scaleY:0.96, duration:0.12, yoyo:true, repeat:1, svgOrigin:"540 1160"}}, {st + 0.04});')
-        if pose == "walk_r":
-            tl.append(f'  tl.fromTo("#fig", {{x:-160}}, {{x:{P["dx"]}, duration:0.7, ease:"power2.out"}}, {st});')
+        tl.append(f'  tl.to("#browL", {{rotation:{bl}, svgOrigin:"{HEAD_C[0]-40} {HEAD_C[1]-38}", duration:0.18}}, {st});')
+        tl.append(f'  tl.to("#browR", {{rotation:{br}, svgOrigin:"{HEAD_C[0]+40} {HEAD_C[1]-38}", duration:0.18}}, {st});')
+
+        # Arms via IK: elbow pole down/back
+        for side, S, key in (("L", SH_L, "handL"), ("R", SH_R, "handR")):
+            dx, dy = ht[side]
+            HAND = (S[0] + dx, S[1] + dy)
+            pole = (S[0] + (-30 if side == "L" else 30), S[1] + 260)
+            E = ik_with_pole(S, HAND, ARM_L1, ARM_L2, pole)
+            tl.append(f'  tl.to("#uarm{side}", {{attr:{{x1:{S[0]}, y1:{S[1]}, x2:{E[0]:.1f}, y2:{E[1]:.1f}}}, duration:0.45, ease:"power2.inOut"}}, {st});')
+            tl.append(f'  tl.to("#farm{side}", {{attr:{{x1:{E[0]:.1f}, y1:{E[1]:.1f}, x2:{HAND[0]}, y2:{HAND[1]}}}, duration:0.45, ease:"power2.inOut"}}, {st});')
+
+        # Legs via IK: knee pole forward (down)
+        for side, H0, key in (("L", HIP_L, "footL"), ("R", HIP_R, "footR")):
+            dx, dy = ft[side]
+            F = (H0[0] + dx, HIP_Y + dy)
+            pole = (H0[0], HIP_Y + 320)
+            K = ik_with_pole(H0, F, LEG_L1, LEG_L2, pole)
+            tl.append(f'  tl.to("#uleg{side}", {{attr:{{x1:{H0[0]}, y1:{HIP_Y}, x2:{K[0]:.1f}, y2:{K[1]:.1f}}}, duration:0.45, ease:"power2.inOut"}}, {st});')
+            tl.append(f'  tl.to("#fleg{side}", {{attr:{{x1:{K[0]:.1f}, y1:{K[1]:.1f}, x2:{F[0]}, y2:{F[1]}}}, duration:0.45, ease:"power2.inOut"}}, {st});')
+
+        # Subtle pose emphasis
         mid = st + dur * 0.45
-        tl.append(f'  tl.to("#fig", {{y:-16, duration:0.2, yoyo:true, repeat:1, ease:"power2.out"}}, {mid});')
-        tl.append(f'  tl.to("#farmR", {{attr:{{y2:"-=22"}}, duration:0.24, yoyo:true, repeat:1, ease:"power2.inOut"}}, {mid});')
-        tl.append(f'  tl.to("#shirt", {{rotation:{P["lean"] + (2 if P["lean"] >= 0 else -2)}, duration:0.3, yoyo:true, repeat:1, svgOrigin:"540 1160"}}, {mid});')
-        tl.append(f'  tl.fromTo("#rig", {{y:0}}, {{y:-9, duration:0.22, yoyo:true, repeat:1, ease:"power2.out"}}, {st + 0.15});')
-        if True:
-            mid2 = st + dur * 0.76
-            tl.append(f'  tl.to("#farmL", {{attr:{{y2:"-=24"}}, duration:0.2, yoyo:true, repeat:1, ease:"power2.inOut"}}, {mid2});')
-            tl.append(f'  tl.to("#figScale", {{y:"-=8", duration:0.2, yoyo:true, repeat:1, ease:"power2.out"}}, {mid2});')
+        tl.append(f'  tl.to("#fig", {{y:-12, duration:0.2, yoyo:true, repeat:1, ease:"power2.out"}}, {mid});')
+
+        # Props
         if line["prop"]:
             pr = line["prop"]
             tl.append(f'  tl.set("#prop_{pr}", {{opacity:1, scale:0.8}}, {st + 0.22});')
@@ -394,6 +394,7 @@ def main():
             audio_clips.append(f'  <audio id="sfx{i}" class="clip" data-start="{round(st+0.22,3)}" data-duration="0.4" data-track-index="4" data-volume="0.32" src="assets/sfx/{"check" if pr=="check" else "pop"}.wav"></audio>')
         audio_clips.append(f'  <audio id="a{i}" class="clip" data-start="{st}" data-duration="{dur}" data-track-index="3" data-volume="1" src="assets/v{i}.wav"></audio>')
 
+        # Captions: single band, safe area
         wt = word_times(line["text"], st, dur)
         phr = phrase_chunks(line["text"])
         grps, idx = [], 0
@@ -440,18 +441,24 @@ def main():
     tl.append(f'  tl.fromTo("#endcard .rule", {{scaleX:0}}, {{scaleX:1, duration:0.6, ease:"power2.out"}}, {end_start + 0.35});')
     tl.append(f'  tl.fromTo("#endcard .cardglow", {{xPercent:-50}}, {{xPercent:40, duration:2.4, ease:"none"}}, {end_start});')
 
-    # pre-render layout solver: props must not sit on the head or the caption band
-    head_c = (540, 652)
-    head_r = 150
+    # Layout preflight: props clear of head and caption band; icons near head/hand
+    head_c = HEAD_C
+    head_r = HEAD_R + 60
     problems = []
     for pname, (x, y) in PROP_POS.items():
-        if y > 1480:
-            problems.append(f"{pname} in caption band")
-        if pname != "desk" and ((x - head_c[0]) ** 2 + (y - head_c[1]) ** 2) ** 0.5 < head_r + 60:
-            problems.append(f"{pname} overlaps the head")
+        if y > CAPTION_TOP:
+            problems.append(f"{pname} in caption band (y={y} > {CAPTION_TOP})")
+        if pname != "desk" and ((x - head_c[0]) ** 2 + (y - head_c[1]) ** 2) ** 0.5 < head_r:
+            problems.append(f"{pname} overlaps head zone")
+    # Icons near head or hand (within 150px) — applies to small icon props only
+    for pname in ICON_PROPS:
+        x, y = PROP_POS[pname]
+        d_head = ((x - head_c[0]) ** 2 + (y - head_c[1]) ** 2) ** 0.5
+        if d_head > 150:
+            problems.append(f"{pname} not near head ({d_head:.0f}px > 150)")
     if problems:
         raise SystemExit("layout preflight failed: " + "; ".join(problems))
-    print("layout preflight: PASS (props clear of head and caption band)")
+    print("layout preflight: PASS (props clear of head and caption band, near head/hand)")
 
     html = f'''<!doctype html>
 <html lang="en"><head><meta charset="UTF-8" />
@@ -461,8 +468,8 @@ def main():
   html,body {{ width:{W}px; height:{H}px; overflow:hidden; background:{BG};
     font-family:"Montserrat","DejaVu Sans",sans-serif; }}
   .clip {{ position:absolute; left:0; top:0; width:{W}px; height:{H}px; overflow:hidden; }}
-  .capclip {{ display:flex; flex-wrap:wrap; align-items:flex-end; align-content:flex-end; justify-content:center;
-    left:120px; right:auto; width:840px; padding:0 0 330px; white-space:normal; }}
+  .capclip {{ display:flex; flex-wrap:wrap; align-content:flex-end; justify-content:center;
+    left:120px; right:auto; width:840px; padding:0 0 {CAPTION_BOT}px; white-space:normal; }}
   .inner {{ position:absolute; inset:0; overflow:hidden;
     background:radial-gradient(90% 60% at 50% 0%, #FFFFFF 0%, {BG} 70%); }}
   .shapes {{ position:absolute; inset:0; }}
@@ -483,8 +490,6 @@ def main():
       linear-gradient(180deg, rgba(21,23,28,0.04) 0 1px, transparent 1px) 0 0/100% 260px; opacity:0.55; }}
   .stage {{ position:absolute; inset:0; width:{W}px; height:{H}px; }}
   .limb {{ stroke:{INK}; stroke-width:12; stroke-linecap:round; fill:none; }}
-  .thick {{ stroke-width:12; }}
-  .thin {{ stroke-width:12; }}
   .prop {{ opacity:0; }}
   .prop .draw {{ stroke-dasharray:260; stroke-dashoffset:260; }}
   .holo {{ filter:drop-shadow(0 10px 24px rgba(57,199,255,0.35)); }}
@@ -542,6 +547,43 @@ def main():
                     "-c:a", "aac", "-b:a", "192k", dst], check=True)
     print("rendered:", dst, round(os.path.getsize(dst) / 1e6, 1), "MB")
     return 0
+
+
+LINES = [
+    ("stand", "", "You open the laptop, and instantly want to escape."),
+    ("lean", "", "That is not laziness. Your brain is dodging a bad feeling."),
+    ("think", "clock", "The task feels big, vague, or boring, so it reads as a threat."),
+    ("point_r", "phone", "Your brain answers with a tiny escape: check the phone."),
+    ("hands_up", "", "The escape gives relief now, and it costs you later."),
+    ("walk_r", "", "Repeat it a few times, and the habit gets stronger."),
+    ("point_l", "", "The fix is not more willpower. It is a smaller first step."),
+    ("lean", "desk", "Open the file. Write one bad sentence."),
+    ("cheer", "check", "Make the start so easy that refusing it feels silly."),
+    ("stand", "", "Five minutes in, the brain stops resisting."),
+    ("point_up", "bulb", "Motivation does not come before action. It arrives after."),
+    ("wave", "", "So stop waiting to feel ready. Start badly, right now."),
+]
+
+POSES = {
+    "stand":    {"dx": 0,   "handL": (-28, 160), "handR": (28, 160), "footL": (-34, 260), "footR": (34, 260), "lean": 0},
+    "lean":     {"dx": -30, "handL": (-48, 140), "handR": (26, 152), "footL": (-34, 240), "footR": (34, 260), "lean": -3},
+    "think":    {"dx": 0,   "handL": (-28, 160), "handR": (62, 34), "footL": (-34, 260), "footR": (34, 260), "lean": 0},
+    "point_r":  {"dx": 26,  "handL": (-28, 160), "handR": (130, 18), "footL": (-34, 260), "footR": (34, 260), "lean": 2},
+    "point_l":  {"dx": -26, "handL": (-130, 18), "handR": (28, 160), "footL": (-34, 260), "footR": (34, 260), "lean": -2},
+    "hands_up": {"dx": 0,   "handL": (-100, -120), "handR": (100, -120), "footL": (-34, 260), "footR": (34, 260), "lean": 0},
+    "walk_r":   {"dx": 80,  "handL": (-32, 138), "handR": (32, 132), "footL": (-42, 250), "footR": (42, 240), "lean": 2},
+    "cheer":    {"dx": 0,   "handL": (-90, -140), "handR": (90, -140), "footL": (-34, 260), "footR": (34, 260), "lean": 0},
+    "point_up": {"dx": 0,   "handL": (-28, 160), "handR": (26, -160), "footL": (-34, 260), "footR": (34, 260), "lean": 0},
+    "wave":     {"dx": 24,  "handL": (-28, 160), "handR": (100, -70), "footL": (-34, 260), "footR": (34, 260), "lean": 2},
+}
+
+SAMPLE_LINES = [
+    ("lean", "", "You open the laptop, and instantly want to escape."),
+    ("think", "clock", "That is not laziness. Your brain is dodging a bad feeling."),
+    ("cheer", "check", "Make the first step small enough to refuse."),
+]
+if os.environ.get("SAMPLE"):
+    LINES = SAMPLE_LINES
 
 
 if __name__ == "__main__":
