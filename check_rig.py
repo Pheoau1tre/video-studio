@@ -15,8 +15,8 @@ usage: check_rig.py hf/<name>/index.html
 import re
 import sys
 
-SHOULDER = {"L": (480.0, 962.0), "R": (600.0, 962.0)}
-HIP = {"L": (534.0, 1120.0), "R": (546.0, 1120.0)}
+SHOULDER = {"L": (475.0, 700.0), "R": (605.0, 700.0)}
+HIP = {"L": (526.0, 1000.0), "R": (554.0, 1000.0)}
 
 
 def attr(tag, name):

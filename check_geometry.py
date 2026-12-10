@@ -116,8 +116,8 @@ def main():
     # ---- Hip joint inside torso capsule bottom ----
     hip_points = [(x, y) for l, x, y, k in points if "uleg" in l and ":x1" in l]
     for x, y in hip_points:
-        if abs(x - 540) > 14 or y < 1100 or y > 1130:
-            fails.append(f"HIP JOINT: hip at ({x:.0f},{y:.0f}) not inside torso capsule bottom (x~540, y~1120)")
+        if abs(x - 540) > 14 or y < 980 or y > 1010:
+            fails.append(f"HIP JOINT: hip at ({x:.0f},{y:.0f}) not inside torso capsule bottom (x~540, y~1000)")
 
     # ---- Knee bow: standing knee lateral offset <= 25% of leg length (~65px) ----
     knee_points = [(x, y) for l, x, y, k in points if ("uleg" in l and ":x2" in l) or "fleg" in l and ":x1" in l]
